@@ -7,7 +7,7 @@ description: Build — build the next ready change task or exploration with no p
 
 This skill builds one change task or one exploration in each run. No person watches the run. Do not ask questions. When you need a decision, use the stop rule.
 
-**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. When a repository of the work is not in `repos/` and the hub has `mars.yaml`, run `npx @dean0x/mars clone`.
+**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply. When a repository of the work is not in `repos/` and the hub has `mars.yaml`, run `npx @dean0x/mars clone`.
 
 **State machine.** `.claude/state-machine.md` gives each status, who changes it, and what to do at each change of status. Follow it.
 
@@ -27,8 +27,6 @@ In a change task with a pull request, run triage first (see "Triage"). It can ad
 Read these files:
 
 - The change task or `exploration.md`. Its `## Context changes` apply to this work.
-- Each decision in its `decisions`.
-- `context/glossary.md`, and the files in `context/rules/` that are about the work.
 - `CLAUDE.md` of each repository in `repos`. It tells you how to write the code and how to run the checks.
 - The Flow harness of each repository in `repos`, when it has one. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the Flow skills. Read each harness doc that is about the work. Invoke each Flow skill when its row says to.
 - `## Rework` of the task, when it has one. Triage wrote it. Each item links a comment or a check of a pull request in `pull_requests`. Read each one.

@@ -7,7 +7,7 @@ description: Accept — review a built change task or exploration with a person,
 
 This skill helps a person review one change task or one exploration. Only an accepted change task changes `context/`. Only this skill and the person change `context/`.
 
-**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository.
+**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply.
 
 **State machine.** `.claude/state-machine.md` gives each status, who changes it, and what to do at each change of status. Follow it.
 

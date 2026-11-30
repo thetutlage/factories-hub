@@ -7,7 +7,7 @@ description: Triage — read the pull requests of a change task in review or blo
 
 This skill reads the pull requests of one change task in `review` or `blocked`, and chooses the way out, as a person who looks at a pull request does. No person watches the run. Do not ask questions in the session. Ask on the pull request.
 
-**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub.
+**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply.
 
 **State machine.** `.claude/state-machine.md` gives each status, who changes it, and what to do at each change of status. Follow it. Its section "Triage" gives the ways out.
 
@@ -16,14 +16,13 @@ This skill reads the pull requests of one change task in `review` or `blocked`, 
 Inside a build, run the command that the request gives before you read. It prints the changes. When it prints nothing, hand back `nothing`, and stop. Write no comment.
 
 1. Read the task that the request names. Its status must be `review` or `blocked`. Inside a build, it must be `building`. If it is not, say the status, and stop.
-2. Read each decision in its `decisions`, and the files in `context/rules/` that are about the work.
-3. For each pull request in `pull_requests` of the task, or of `task/<id>` when the list is empty, read:
+2. For each pull request in `pull_requests` of the task, or of `task/<id>` when the list is empty, read:
    - the diff: `gh pr diff <url>`;
    - each review, each comment on the conversation, and each review thread that is not resolved: `gh pr view <url> --comments`, and `gh api repos/<owner>/<repo>/pulls/<number>/comments`;
    - the checks: `gh pr checks <url>`. For each failed check, read its log: `gh run view <run id> --log-failed`;
    - the merge state: `gh pr view <url> --json mergeable`.
-4. Read your comments of the earlier triages on the pull request. They start with `**Triage**`. Do not answer the same thing two times.
-5. When a check or a review fails for a cause that the task does not explain, read the file names in `tasks/`. Open each task that is not `done` and is about the same failure. When one of them fixes the cause, give its id in the report and in the comment.
+3. Read your comments of the earlier triages on the pull request. They start with `**Triage**`. Do not answer the same thing two times.
+4. When a check or a review fails for a cause that the task does not explain, read the file names in `tasks/`. Open each task that is not `done` and is about the same failure. When one of them fixes the cause, give its id in the report and in the comment.
 
 The request gives the changes since the last triage. Choose the way out for these changes. Use the rest as context.
 

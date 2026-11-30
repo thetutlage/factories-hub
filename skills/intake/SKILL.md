@@ -7,19 +7,13 @@ description: Intake — take any input for the product and turn it into work tha
 
 This skill turns one input into change tasks, into an exploration, or into one line in the inbox. It finds what is missing before the work can be built. It does not change code or `context/`.
 
-**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub.
+**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply.
 
 **State machine.** `.claude/state-machine.md` gives each status, who changes it, and what to do at each change of status. Follow it.
 
 ## 1. Read the context
 
-Read these files:
-
-- `context/positioning.md`
-- `context/glossary.md`
-- `context/non-goals.md`
-
-Read the file names in `context/decisions/`, `context/rules/`, `tasks/` and `explorations/`. Open a file only when its name is about the input.
+Read the file names in `tasks/` and `explorations/`. Open a file only when its name is about the input.
 
 ## 2. Understand the input
 
