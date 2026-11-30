@@ -25,7 +25,11 @@ When the input is an item of `inbox.md`, find its line by its text, not by its n
 
 1. Write the input again in one or two sentences. Ask the person if it is correct.
 2. When a change task or an exploration for the same work exists and is not `done`, tell the person its id. For an item of the inbox, ask the person if that work covers the item, and remove the line when it does. Stop.
-3. When the input is against the positioning or a non-goal, tell the person which line it is against. Ask the person to choose:
+3. Check the input against `context/positioning.md`, `context/non-goals.md` and each decision in `context/decisions/`. Show the person one result for each of the three:
+   - `No conflict`.
+   - `Against <file>: "<the line>"`, and the reason that the input is against it.
+
+   When a result is against a line, ask the person to choose:
    - Drop the input. For an item of the inbox, remove the line. Stop.
    - Make an exception for this input only. Write the line and the reason under `## Questions` of the task, as a question with its answer. Continue.
    - Change the line. Write the change under `## Context changes`. Tell the person about each task that is not `done` and that is against the new text. Continue.
