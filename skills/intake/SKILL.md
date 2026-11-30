@@ -124,3 +124,4 @@ Change the status, commit the task, and push the hub as the state machine gives.
 - For an item of the inbox: if its line was removed or kept.
 - The questions that are still open.
 - The next skill: `probe` for a change task, `build` for an exploration.
+- Each file of `context/` that changed a choice, and the choice that it changed. Name only a file that you read in this run. Write `None` when no file changed a choice.

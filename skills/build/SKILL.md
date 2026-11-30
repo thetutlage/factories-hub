@@ -85,6 +85,7 @@ For a change task, write these items under `## Evidence`:
 - The changes, in a maximum of five lines.
 - Each acceptance criterion, with its proof (a test, a screenshot, an output or a file), and the result.
 - Each decision that you made about the code, with its reason.
+- Each file of `context/` that changed a choice, and the choice that it changed. Name only a file that you read in this run. Write `None` when no file changed a choice. Do not write this item on GitHub.
 - When the change shows something to a person, a screenshot of each page and each state that changed. Take them with a headless browser. Save them in the hub in `tasks/T-<id>/`, and show each one as an image (step 7).
 
 For a change task, write `## Deployment requirements` again on each build, a rework too, and add the section before `## Questions` when the task has none. Read the whole diff of each branch against the default branch, not only the changes of this run. Write each thing that a person does before or after the merge, so that the change works on staging and on production:

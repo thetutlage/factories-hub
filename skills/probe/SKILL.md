@@ -58,3 +58,4 @@ The task is ready when nothing is unsettled. Set the status to `ready`.
 
 - The status of the task.
 - Each open question, by number.
+- Each file of `context/` that changed a choice, and the choice that it changed. Name only a file that you read in this run. Write `None` when no file changed a choice.

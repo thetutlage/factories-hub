@@ -81,3 +81,4 @@ The watcher script starts this part when each pull request of a change task is m
 
 - The result.
 - Each file that you wrote or changed.
+- Each file of `context/` that changed a choice, and the choice that it changed. Name only a file that you read in this run. Write `None` when no file changed a choice.

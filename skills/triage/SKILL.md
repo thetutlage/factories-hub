@@ -74,3 +74,5 @@ Build runs this skill as a subagent, and the request says so. Do the steps above
 ## Hand back
 
 One line: the id, the way out, and the status.
+
+Under `## Evidence` of the task, write each file of `context/` that changed the way out, and the choice that it changed. Name only a file that you read in this run. Write nothing when no file changed it. Do not write this on GitHub.
