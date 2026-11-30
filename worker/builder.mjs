@@ -2,7 +2,7 @@
 // claims it on GitHub, prepares a build folder of worktrees, and starts one Paseo session in it with the
 // build skill. One build at a time in each hub, or up to `build.parallel` of factory.json when no two of
 // them share a repository.
-import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, symlinkSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DRY, HOST, factoryOf, git, hubWorktree, log, pushHandBack, removeFolder, repoSlugs, reportOnce, reportTarget, setStatus, sh, startSession } from './lib.mjs'
@@ -131,28 +131,33 @@ function prepare(name, hub, task, folder) {
   }
 }
 
-// The session starts in the build folder, and Claude Code loads skills only from the folder a session
-// starts in, so the skills of a repository (its own, or ones its setup installs) are linked into the
-// build folder's .claude/skills. A skill of the hub keeps its name; git ignores the links.
+// The session starts in the build folder, and an agent loads skills only from the folder a session starts
+// in, so the skills of a repository (its own, or ones its setup installs) are linked into the build
+// folder's .claude/skills, which the hub's .agents/skills links to. A repository keeps them in
+// .claude/skills, in .agents/skills, or in both, and a skill that is in both is linked once. A skill of
+// the hub keeps its name; git ignores the links.
 function linkSkills(name, folder, repo, tree) {
-  const from = join(tree, '.claude/skills')
-  if (!existsSync(from)) return
+  const sources = ['.claude/skills', '.agents/skills'].map((dir) => join(tree, dir)).filter((dir) => existsSync(dir))
+  if (sources.length === 0) return
   const to = join(folder, '.claude/skills')
   const exclude = resolve(folder, git(['rev-parse', '--git-path', 'info/exclude'], folder).out)
   const excluded = existsSync(exclude) ? readFileSync(exclude, 'utf8').split('\n') : []
   mkdirSync(to, { recursive: true })
   mkdirSync(dirname(exclude), { recursive: true })
-  for (const skill of readdirSync(from)) {
-    if (!existsSync(join(from, skill, 'SKILL.md'))) continue
-    const link = join(to, skill)
-    // a rework build of the task finds the links of its first build
-    if (existsSync(link) && lstatSync(link).isSymbolicLink() && readlinkSync(link) === join(from, skill)) continue
-    if (existsSync(link)) {
-      log(`${name}: the skill ${skill} of ${repo} has the name of a skill in the build folder, and is not linked`)
-      continue
+  for (const from of sources) {
+    for (const skill of readdirSync(from)) {
+      if (!existsSync(join(from, skill, 'SKILL.md'))) continue
+      const link = join(to, skill)
+      // a rework build of the task finds the links of its first build, and a skill in both folders of the
+      // repository finds the link of the first folder
+      if (existsSync(link) && lstatSync(link).isSymbolicLink() && realpathSync(link) === realpathSync(join(from, skill))) continue
+      if (existsSync(link)) {
+        log(`${name}: the skill ${skill} of ${repo} has the name of a skill in the build folder, and is not linked`)
+        continue
+      }
+      symlinkSync(join(from, skill), link)
+      if (!excluded.includes(`/.claude/skills/${skill}`)) appendFileSync(exclude, `/.claude/skills/${skill}\n`)
     }
-    symlinkSync(join(from, skill), link)
-    if (!excluded.includes(`/.claude/skills/${skill}`)) appendFileSync(exclude, `/.claude/skills/${skill}\n`)
   }
 }
 

@@ -1,5 +1,6 @@
 // Copies the factory skills from factories-hub into .claude/skills/, and its state machine to
-// .claude/state-machine.md, so the hub carries them in git.
+// .claude/state-machine.md, so the hub carries them in git. It also makes the links for agents other
+// than Claude Code, AGENTS.md to CLAUDE.md and .agents/skills to .claude/skills, when they are missing.
 // The commit they came from is written to `skills.commit` in factory.json. Review the diff, then commit it.
 // Change a skill in factories-hub, not in the hub: this script overwrites the hub's copy.
 //
@@ -7,13 +8,16 @@
 //   node scripts/update-skills.mjs --from <path>  a local factories-hub clone, as it is on disk
 //   node scripts/update-skills.mjs --force        overwrite uncommitted changes to the skills
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const HUB = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const SKILLS = ['intake', 'probe', 'build', 'accept', 'triage', 'release']
 const STATE_MACHINE = '.claude/state-machine.md'
+// Codex, OpenCode, Pi and Antigravity read AGENTS.md and .agents/skills; Claude Code reads CLAUDE.md and
+// .claude/skills. The links are relative, so they work in each clone and worktree of the hub.
+const LINKS = [['AGENTS.md', 'CLAUDE.md'], ['.agents/skills', '../.claude/skills']]
 const FORCE = process.argv.includes('--force')
 const fromIndex = process.argv.indexOf('--from')
 const FROM = fromIndex === -1 ? null : resolve(process.argv[fromIndex + 1])
@@ -55,6 +59,13 @@ for (const skill of SKILLS) {
 cpSync(join(source, 'state-machine.md'), join(HUB, STATE_MACHINE))
 if (tmp) rmSync(tmp, { recursive: true, force: true })
 
+for (const [link, target] of LINKS) {
+  const path = join(HUB, link)
+  if (lstatSync(path, { throwIfNoEntry: false })) continue
+  mkdirSync(dirname(path), { recursive: true })
+  symlinkSync(target, path)
+}
+
 // only the commit line changes, so the rest of factory.json keeps its layout
 const text = readFileSync(configPath, 'utf8')
 const updated = /"commit":\s*"[^"]*"/.test(text)
@@ -63,4 +74,4 @@ const updated = /"commit":\s*"[^"]*"/.test(text)
 writeFileSync(configPath, updated)
 
 console.log(`Copied ${SKILLS.join(', ')} and the state machine from ${FROM ?? config.skills.repo} at ${commit}`)
-console.log(git(['status', '--short', '--', '.claude/skills', STATE_MACHINE, 'factory.json'], HUB) || 'No changes')
+console.log(git(['status', '--short', '--', '.claude/skills', STATE_MACHINE, 'factory.json', ...LINKS.map(([link]) => link)], HUB) || 'No changes')

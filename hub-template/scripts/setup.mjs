@@ -7,7 +7,7 @@
 //   node scripts/setup.mjs --dry-run      print what would change
 //   node scripts/setup.mjs --no-paseo     skip Paseo
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 
 const HUB = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
@@ -26,6 +26,7 @@ const CHECKS = {
   // a call to the API, so that a login and the token of the factory's GitHub App both pass
   gh: ['api', 'rate_limit'],
   claude: ['auth', 'status'],
+  codex: ['login', 'status'],
   docker: ['info'],
 }
 
@@ -68,7 +69,14 @@ if (!existsSync(join(HUB, '.claude/state-machine.md'))) absent.push('the state m
 if (absent.length === 0) console.log(`  All present, from factories-hub at ${config.skills.commit ?? 'an unknown commit'}`)
 else {
   run('node', [join(HUB, 'scripts/update-skills.mjs')])
-  console.log('  Commit .claude/skills/ and factory.json, so every clone of the hub has them')
+  console.log('  Commit .claude/skills/, factory.json, AGENTS.md and .agents/skills, so every clone of the hub has them')
+}
+// agents other than Claude Code read AGENTS.md and .agents/skills. The worker runs this script in its
+// checkout of the hub, which must stay clean, so a missing link is reported and not made here.
+const unlinked = ['AGENTS.md', '.agents/skills'].filter((link) => !lstatSync(join(HUB, link), { throwIfNoEntry: false })?.isSymbolicLink())
+if (unlinked.length && absent.length === 0) {
+  console.log(`  Missing: ${unlinked.join(', ')}. Agents other than Claude Code find no instructions or skills in this hub.`)
+  console.log('  Run node scripts/update-skills.mjs, and commit the links')
 }
 
 // 3. the repositories in mars.yaml, cloned into repos/

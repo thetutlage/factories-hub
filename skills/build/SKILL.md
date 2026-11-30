@@ -27,7 +27,7 @@ In a change task with a pull request, run triage first (see "Triage"). It can ad
 Read these files:
 
 - The change task or `exploration.md`. Its `## Context changes` apply to this work.
-- `CLAUDE.md` of each repository in `repos`. It tells you how to write the code and how to run the checks.
+- `CLAUDE.md` and `AGENTS.md` of each repository in `repos`, each one that it has. They tell you how to write the code and how to run the checks.
 - The Flow harness of each repository in `repos`, when it has one. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the Flow skills. Read each harness doc that is about the work. Invoke each Flow skill when its row says to.
 - `## Rework` of the task, when it has one. Triage wrote it. Each item links a comment or a check of a pull request in `pull_requests`. Read each one.
 - For a change task with an `exploration`, its `exploration.md` and its artifacts. Use the artifacts as a reference for the change.
@@ -61,7 +61,7 @@ In a change task, when the work needs a decision that the task, its decisions, t
 
 ## 5. Run the checks
 
-For a change task, run each check that `CLAUDE.md` of the repository gives. When the repository has no `CLAUDE.md`, or it gives no checks, run each check that a file in `context/rules/` of the hub gives for the repository. When neither gives checks, write that under `## Evidence`.
+For a change task, run each check that `CLAUDE.md` or `AGENTS.md` of the repository gives. When the repository has neither file, or they give no checks, run each check that a file in `context/rules/` of the hub gives for the repository. When neither gives checks, write that under `## Evidence`.
 
 - When a check fails, fix the code. Try a maximum of three times.
 - When the check still fails, write the failure under `## Evidence`. Commit the work on the branch, and push it. Set the status to `blocked`. End the run.

@@ -2,7 +2,7 @@
 // hub, changes of status, Paseo sessions and the reports to the fleet repository. state-machine.md gives
 // the rules that these scripts follow.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { hostname, homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { env as githubEnv } from './github.mjs'
@@ -198,15 +198,17 @@ export function sessions() {
 
 // a Paseo session in a folder of the hub, for a task: its provider is the task's `provider`, else the one of
 // factory.json, and its mode is the one `build.modes` gives that provider, so nobody answers its prompts.
-// With no thinking option, Paseo passes none, and the effort comes from the settings of the person.
+// `build.thinking` is one level for each provider, or one for all; a provider with none gets no thinking
+// option, so the effort comes from the settings of the person, or from the model (Antigravity).
 export function startSession(folder, title, prompt, task) {
   const factory = factoryOf(folder)
-  const thinking = factory.build?.thinking
   const provider = task?.provider ?? factory.build?.provider ?? 'claude'
   const name = provider.split('/')[0]
   const mode = factory.build?.modes?.[name] ?? factory.build?.mode ?? 'auto'
+  const levels = factory.build?.thinking
+  const thinking = typeof levels === 'object' ? levels?.[name] : levels
   if (DRY) return log(`would start the session "${title}" in ${folder} with ${provider} in ${mode}`)
-  if (name === 'codex') linkForCodex(folder)
+  linkForAgents(folder)
   return paseo([
     'run', '--no-wait', '--quiet',
     ...Object.entries(SESSION_ENV).flatMap(([key, value]) => ['--env', `${key}=${value}`]),
@@ -219,15 +221,17 @@ export function startSession(folder, title, prompt, task) {
   ]).out
 }
 
-// Codex reads AGENTS.md, not CLAUDE.md, and loads skills from .agents/skills, not .claude/skills, so a
-// Codex session gets links to both. The links of skills inside .claude/skills work through the link of
-// the folder. Git ignores the links.
-function linkForCodex(folder) {
+// Claude Code reads CLAUDE.md and .claude/skills; the other agents read AGENTS.md and .agents/skills. A hub
+// commits the second two as links to the first two (scripts/update-skills.mjs makes them). A hub that does
+// not have them yet gets them in the session's folder, and git ignores them there.
+function linkForAgents(folder) {
+  const missing = [['AGENTS.md', 'CLAUDE.md'], ['.agents/skills', '.claude/skills']]
+    .filter(([link, target]) => existsSync(join(folder, target)) && !lstatSync(join(folder, link), { throwIfNoEntry: false }))
+  if (missing.length === 0) return
   const exclude = resolve(folder, git(['rev-parse', '--git-path', 'info/exclude'], folder).out)
   const excluded = existsSync(exclude) ? readFileSync(exclude, 'utf8').split('\n') : []
   mkdirSync(dirname(exclude), { recursive: true })
-  for (const [link, target] of [['AGENTS.md', 'CLAUDE.md'], ['.agents/skills', '.claude/skills']]) {
-    if (!existsSync(join(folder, target)) || existsSync(join(folder, link))) continue
+  for (const [link, target] of missing) {
     mkdirSync(dirname(join(folder, link)), { recursive: true })
     symlinkSync(join(folder, target), join(folder, link))
     if (!excluded.includes(`/${link}`)) appendFileSync(exclude, `/${link}\n`)
