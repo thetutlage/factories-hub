@@ -31,6 +31,7 @@ This file is the only place for the states of the factory and the rules that mov
 | `draft`, `blocked`, `waiting` | `probing` | probe | the laptop of the person |
 | `probing` | `ready` | probe | the laptop of the person |
 | `probing` | `review` | probe, for a pull request of a contributor that the person merges as it is | the laptop of the person |
+| `probing` | `parked` | probe, when the person puts the work off | the laptop of the person |
 | `ready` | `building` | the builder script, when it claims the task | a factory machine |
 | `building` | `review` | build | a factory machine |
 | `building` | `blocked` | build | a factory machine |
@@ -136,10 +137,11 @@ Intake and probe run with the person. They write a comment on the issue or pull 
 
 ### A pull request of a contributor
 
-Intake decides with the person whether the project wants the change. Probe then settles one of two ways:
+Intake decides with the person whether the project wants the change. Probe then settles one of three ways:
 
 - **Merge it as it is.** Probe writes the pull request in `pull_requests`, and sets the task to `review`. The watcher follows it like a pull request of a build, and the person merges it.
 - **The factory finishes it.** Probe writes what changes, and sets the task to `ready`. The builder makes `task/<id>` from the head of the pull request, so the commits of the contributor stay. Build opens its own pull request, which says that it builds on the pull request of the contributor and gives its author. Build writes its own pull request in `pull_requests`, in place of the pull request in `source`.
+- **The project does not want it now.** Probe found a fact that changes the case of intake. The person discards the task or parks it.
 
 A rework of a pull request that the person merges as it is goes the second way. When the pull request of the build is merged, accept closes the pull request in `source`, with a comment that thanks its author and links the merged pull request.
 
