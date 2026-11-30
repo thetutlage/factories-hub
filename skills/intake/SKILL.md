@@ -13,7 +13,7 @@ This skill turns one input into change tasks, into an exploration, or into one l
 
 ## 1. Read the context
 
-Read the file names in `tasks/` and `explorations/`. Open a file only when its name is about the input.
+Search the text of the files in `tasks/` and `explorations/` for the concept of the input, not only their names.
 
 ## 2. Understand the input
 
@@ -24,7 +24,10 @@ When the input is a task with the status `incoming` or `parked`, or the person a
 When the input is an item of `inbox.md`, find its line by its text, not by its number. The line leaves the inbox when the item becomes work or is dropped. See [The inbox line](#the-inbox-line).
 
 1. Write the input again in one or two sentences. Ask the person if it is correct.
-2. When a change task or an exploration for the same work exists and is not `done`, tell the person its id. For an item of the inbox, ask the person if that work covers the item, and remove the line when it does. Stop.
+2. Look for the same work. Tell the person where you looked: the words that you searched for, and the folders and repositories.
+   - When a change task or an exploration for the same work exists and is not `done`, tell the person its id. For an item of the inbox, ask the person if that work covers the item, and remove the line when it does. Stop.
+   - When a `discarded` task is for the same work, tell the person its id and the reason under its `## Review`. Ask the person if the reason still holds. When it holds, drop the input. Stop.
+   - When the code or the docs of the repositories that the input is about already do it, tell the person the file and the line. Ask the person if the input still needs work. When it does not, drop the input. Stop.
 3. Check the input against `context/positioning.md`, `context/non-goals.md` and each decision in `context/decisions/`. Show the person one result for each of the three:
    - `No conflict`.
    - `Against <file>: "<the line>"`, and the reason that the input is against it.
