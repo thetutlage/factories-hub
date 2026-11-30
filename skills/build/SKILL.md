@@ -1,11 +1,11 @@
 ---
 name: build
-description: Build — build the next ready change task or exploration with no person, and write the evidence for review. Use when a person asks to build a task or an exploration, to run a queue, or when a scheduled run starts.
+description: Build — build the next ready change task with no person, and write the evidence for review. Use when a person asks to build a task, to run a queue, or when a scheduled run starts.
 ---
 
 # Build
 
-This skill builds one change task or one exploration in each run. No person watches the run. Do not ask questions. When you need a decision, use the stop rule.
+This skill builds one change task in each run. No person watches the run. Do not ask questions. When you need a decision, use the stop rule.
 
 **Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply. When a repository of the work is not in `repos/` and the hub has `mars.yaml`, run `npx @dean0x/mars clone`.
 
@@ -13,8 +13,8 @@ This skill builds one change task or one exploration in each run. No person watc
 
 ## 1. Pick the work
 
-- When the request names a change task or an exploration, take it. Its status must be `ready`, or `building` when the request says that a worker claimed it for this run. If it is not, say the status, and stop.
-- In all other cases, take a change task by the rule of "Build" in the state machine. When no change task is ready, take the `ready` exploration with the lowest number.
+- When the request names a change task, take it. Its status must be `ready`, or `building` when the request says that a worker claimed it for this run. If it is not, say the status, and stop.
+- In all other cases, take a change task by the rule of "Build" in the state machine.
 
 When no item is ready, say `Nothing to build`, and stop.
 
@@ -26,7 +26,7 @@ In a change task with a pull request, run triage first (see "Triage"). It can ad
 
 Read these files:
 
-- The change task or `exploration.md`. Its `## Context changes` apply to this work.
+- The change task. Its `## Context changes` apply to this work.
 - `CLAUDE.md` and `AGENTS.md` of each repository in `repos`, each one that it has. They tell you how to write the code and how to run the checks.
 - The Flow harness of each repository in `repos`, when it has one. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the Flow skills. Read each harness doc that is about the work. Invoke each Flow skill when its row says to.
 - `## Rework` of the task, when it has one. Triage wrote it. Each item links a comment or a check of a pull request in `pull_requests`. Read each one.
@@ -43,16 +43,7 @@ Read these files:
 4. When you see other work that is necessary, write it under `## Discovered work`. Do not do it.
 5. In a task with `## Rework`, make each change that the section gives, on the same branch. After the push in step 7, reply on each comment that an item links, with what changed. Send each reply as its own command, with no shell function or loop, so that the permission rules match it: `gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment id>/replies -f body='<reply>'` for a review comment, and `gh pr comment <url> --body '<reply>'` for a comment on the conversation. Then write each item under `## Evidence` with what changed, and remove `## Rework`.
 
-### An exploration
-
-1. Write all the work in the folder of the exploration.
-2. Build or try only what `## How to find out` gives. Do not make it ready for production.
-3. You can read the code in the repositories. Do not change the repositories.
-4. When you learn a fact that a future task must know, write it under `## Context changes`.
-
 ## 4. Stop rule
-
-In an exploration, make each decision yourself, and write it under `## Evidence`.
 
 In a change task, when the work needs a decision that the task, its decisions, the rules and its exploration do not give:
 
@@ -97,12 +88,6 @@ For a change task, write `## Deployment requirements` again on each build, a rew
 - Each command to run once, for example an import or a backfill.
 
 For each item, say the environment (staging, production or both) and the order (before the merge, before the deploy, or after it). Keep the items that probe wrote. When there is nothing to do, write `None.`
-
-For an exploration, write these items under `## Evidence`:
-
-- What you built or tried, and the path of each artifact.
-- What you learned, as an answer to the question.
-- How a person can see it or run it.
 
 ## 7. Finish
 

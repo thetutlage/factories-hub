@@ -15,14 +15,14 @@ This folder holds what the factory knows about <Product>. Run the agents in this
 | `context/`      | Positioning, glossary, rules, decisions, non-goals                  | Rarely. Only `accept` or a person changes it. |
 | `inbox.md`      | Work that is not a task yet: ideas, deferred work, discovered work  | Often                                         |
 | `tasks/`        | One file for each change task                                       | Each task stays, with its last status         |
-| `explorations/` | One folder for each exploration: `exploration.md` and its artifacts | Each exploration stays, with its last status  |
+| `explorations/` | One folder for each exploration: `exploration.md` and its artifacts | Each exploration stays until accept accepts its last change task |
 
 ## Two queues
 
 The factory has two queues.
 
 - A **change task** changes the product. Its work is on a branch in each repository. The branch is merged.
-- An **exploration** builds something to answer a question. Its work is in its folder in `explorations/`. It does not change the repositories. Its artifacts stay, because they are progress.
+- An **exploration** answers a question in a session with the person. Its work is in its folder in `explorations/`. It does not change the repositories. Accept deletes its folder when it accepts its last change task.
 
 `.claude/state-machine.md` gives the statuses of change tasks and explorations, who changes them, and the rules of each change. `intake` turns a `done` exploration into change tasks. The change tasks give its id in `exploration`.
 
@@ -57,7 +57,7 @@ Write one item for each change:
 | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `intake` | Turns any input into change tasks or an exploration, or into one line in the inbox. Turns a done exploration into change tasks. |
 | `probe`  | Settles with the person each thing that a change task leaves open                                                               |
-| `build`  | Builds one ready change task or exploration. No person watches it.                                                              |
+| `build`  | Builds one ready change task. No person watches it.                                                                             |
 | `triage` | Reads the pull requests of a task in review after they change, and chooses the way out. The watcher script starts it.           |
 | `release` | Recommends the releases, writes the notes of a published release, and moves on the tasks that waited for it.                   |
 | `accept` | Reviews the work with a person. Promotes the facts of a change task to `context/`.                                              |

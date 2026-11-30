@@ -164,8 +164,8 @@ node scripts/dependabot.mjs --merge      # squash-merge each one whose checks pa
 
 ```
 input ─intake─▶ change task (draft) ─probe─▶ ready ─build─▶ review ─accept─▶ done
-          ├───▶ exploration (ready) ─build─▶ review ─accept─▶ done ─intake─▶ change tasks
+          ├───▶ exploration (ready) ─the person─▶ done ─intake─▶ change tasks
           └───▶ inbox.md
 ```
 
-When each change task of an exploration is `done`, the exploration is `consumed`.
+When accept accepts the last change task of an exploration, it deletes the folder of the exploration.

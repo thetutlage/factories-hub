@@ -152,9 +152,7 @@ A rework of a pull request that the person merges as it is goes the second way. 
 | From | To | Who |
 | --- | --- | --- |
 | an input | `ready` | intake |
-| `ready` | `building` | build |
-| `building` | `review` | build |
-| `review` | `done`, `ready` or `discarded` | accept, run by the person |
-| `done` | `consumed` | accept, when each change task of the exploration is `done` |
+| `ready` | `done` | the person, in a session |
+| `done` | deleted | accept, when it accepts the last change task of the exploration |
 
 An exploration has no pull request and no issue.

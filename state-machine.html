@@ -145,7 +145,7 @@
 <body>
 <main>
   <h1>Factory state machine</h1>
-  <p class="lead">How work moves through the factory: one way in through <code>intake</code>, then two separate queues. Change tasks change the product. Explorations answer a question and keep their artifacts.</p>
+  <p class="lead">How work moves through the factory: one way in through <code>intake</code>, then two separate queues. Change tasks change the product. Explorations answer a question in a session with you.</p>
 
   <!-- 1. ENTRY -->
   <section>
@@ -275,49 +275,32 @@
   <!-- 3. EXPLORATION -->
   <section>
     <h2>3. Exploration queue <span class="tag t-explore">explorations/E-n/</span></h2>
-    <p class="sub">Builds something throwaway to answer one question. Never touches the repositories. Its artifacts are progress and are never deleted.</p>
+    <p class="sub">Answers one question in a session with you. Never touches the repositories. Accept deletes its folder when it accepts its last change task.</p>
     <div class="diagram">
-      <svg viewBox="0 0 1000 310" role="img" aria-label="Exploration states: ready, building, review, done, consumed, discarded">
+      <svg viewBox="0 0 1000 220" role="img" aria-label="Exploration states: ready, done, deleted">
         <defs>
           <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
         </defs>
-
-        <path class="edge" d="M500,110 C500,36 100,36 100,108" marker-end="url(#a3)"/>
-        <text class="lbl mid" x="300" y="52">accept: not answered → change question or method</text>
-
-        <g class="node n-explore"><rect x="45" y="110" width="110" height="44" rx="10"/><text x="100" y="132">ready</text></g>
-        <g class="node n-explore"><rect x="245" y="110" width="110" height="44" rx="10"/><text x="300" y="132">building</text></g>
-        <g class="node n-explore"><rect x="445" y="110" width="110" height="44" rx="10"/><text x="500" y="132">review</text></g>
-        <g class="node n-done"><rect x="645" y="110" width="110" height="44" rx="10"/><text x="700" y="132">done</text></g>
-        <g class="node n-done"><rect x="845" y="110" width="110" height="44" rx="10"/><text x="900" y="132">consumed</text></g>
-
-        <path class="edge" d="M155,132 L243,132" marker-end="url(#a3)"/>
-        <text class="lbl mid" x="200" y="123">build</text>
-        <path class="edge" d="M355,132 L443,132" marker-end="url(#a3)"/>
-        <text class="lbl mid" x="400" y="123">evidence</text>
-        <path class="edge" d="M555,132 L643,132" marker-end="url(#a3)"/>
-        <text class="lbl mid" x="600" y="123">answered</text>
-        <path class="edge" d="M755,132 L843,132" marker-end="url(#a3)"/>
-        <text class="lbl mid" x="800" y="111">all its change</text>
-        <text class="lbl mid" x="800" y="123">tasks done</text>
-
-        <g class="node n-gray"><rect x="445" y="240" width="110" height="44" rx="10"/><text x="500" y="262">discarded</text></g>
-        <path class="edge" d="M500,154 L500,238" marker-end="url(#a3)"/>
-        <text class="lbl" x="508" y="200">accept: discard</text>
-
-        <g class="node n-skill"><rect x="630" y="240" width="140" height="44" rx="10"/><text x="700" y="262">intake E-n</text></g>
-        <path class="edge dash" d="M700,154 L700,238" marker-end="url(#a3)"/>
-        <text class="lbl" x="708" y="200">when you want changes</text>
-        <path class="edge dash" d="M770,262 L860,262" marker-end="url(#a3)"/>
-        <g class="node n-change"><rect x="862" y="242" width="120" height="40" rx="10"/><text x="922" y="262">change tasks</text></g>
+        <g class="node n-explore"><rect x="45" y="40" width="130" height="44" rx="10"/><text x="110" y="62">ready</text></g>
+        <g class="node n-done"><rect x="385" y="40" width="130" height="44" rx="10"/><text x="450" y="62">done</text></g>
+        <g class="node n-gray"><rect x="745" y="40" width="130" height="44" rx="10"/><text x="810" y="62">deleted</text></g>
+        <path class="edge" d="M175,62 L383,62" marker-end="url(#a3)"/>
+        <text class="lbl mid" x="280" y="53">you, in a session</text>
+        <path class="edge" d="M515,62 L743,62" marker-end="url(#a3)"/>
+        <text class="lbl mid" x="630" y="41">accept: last change</text>
+        <text class="lbl mid" x="630" y="53">task accepted</text>
+        <g class="node n-skill"><rect x="380" y="160" width="140" height="44" rx="10"/><text x="450" y="182">intake E-n</text></g>
+        <path class="edge dash" d="M450,84 L450,158" marker-end="url(#a3)"/>
+        <text class="lbl" x="458" y="125">when you want changes</text>
+        <path class="edge dash" d="M520,182 L610,182" marker-end="url(#a3)"/>
+        <g class="node n-change"><rect x="612" y="162" width="120" height="40" rx="10"/><text x="672" y="182">change tasks</text></g>
       </svg>
     </div>
     <ul class="notes">
-      <li><b>Accept on an exploration changes only its status and findings.</b> Nothing goes to <code>context/</code>, nothing is deleted.</li>
+      <li><b>You settle an exploration in a session.</b> No build runs on it. Its findings go in <code>exploration.md</code>, and its status becomes <code>done</code>.</li>
       <li><b>Its <code>## Context changes</code> are a holding place.</b> Intake copies them into the change tasks it makes; they reach <code>context/</code> only when that change is accepted.</li>
       <li><b>The change tasks link back</b> with <code>exploration: E-n</code>. Probe and build read the findings and artifacts at every stage; build uses the artifacts as a reference.</li>
-      <li><b>No probe, no blocked.</b> Build makes its own decisions in an exploration and writes them in the evidence. No checks run.</li>
-      <li><b>Discarded explorations stay</b> with their reason and artifacts.</li>
+      <li><b>Accept deletes the folder</b> when it accepts the last change task of the exploration.</li>
     </ul>
   </section>
 
@@ -338,11 +321,8 @@
           <tr><td><span class="tag t-change">change</span></td><td class="q">review → ready</td><td><code>accept</code> + you</td><td>Rejected, your changes are review comments on the pull request</td></tr>
           <tr><td><span class="tag t-change">change</span></td><td class="q">review → draft</td><td><code>accept</code> + you</td><td>Rejected, the task needs changing</td></tr>
           <tr><td><span class="tag t-change">change</span></td><td class="q">review → done</td><td><code>accept</code> + you</td><td>Accepted. Context changes promoted. The pull request is merged if you say yes.</td></tr>
-          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">ready → building → review</td><td><code>build</code></td><td>Lowest number. By default, only when no change task is ready.</td></tr>
-          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">review → done</td><td><code>accept</code> + you</td><td>Findings answer the question</td></tr>
-          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">review → ready</td><td><code>accept</code> + you</td><td>Not answered; question or method changed</td></tr>
-          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">review → discarded</td><td><code>accept</code> + you</td><td>You discard it; reason recorded</td></tr>
-          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">done → consumed</td><td><code>accept</code></td><td>Every change task linked to it is done</td></tr>
+          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">ready → done</td><td>you, in a session</td><td>Findings answer the question</td></tr>
+          <tr><td><span class="tag t-explore">exploration</span></td><td class="q">done → deleted</td><td><code>accept</code></td><td>Accept accepts its last change task</td></tr>
         </tbody>
       </table>
     </div>
