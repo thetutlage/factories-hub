@@ -94,7 +94,9 @@ Triage reads the pull request and its task, and chooses one way out. Then it act
 
 Each triage ends with one comment on the pull request. It gives the way out and the reason. For a rework and for a decision of the person, the comment also says that the pull request is a draft until the build hands it back.
 
-On a public repository, anyone can comment. Only a change from someone with write access to the repository, or from the author of the pull request in `source`, can be a rework or a decision of the person. A change from anyone else is an answer, new work or nothing to do. `gh api repos/<owner>/<repo>/collaborators/<login>/permission` gives the access of a person.
+On a public repository, anyone can comment. Only a change from someone with write access to the repository, from the author of the pull request in `source`, or from a review bot of the hub, can be a rework or a decision of the person. A change from anyone else is an answer, new work or nothing to do. `gh api repos/<owner>/<repo>/collaborators/<login>/permission` gives the access of a person.
+
+A review bot is a login in `github.reviewers` of `factory.json`, for example `github-actions[bot]` when a workflow of the repository posts a code review with `GITHUB_TOKEN`. The review of the code happens on GitHub. The factory runs no review of its own, and triage takes the findings of a review bot as it takes a review of the person.
 
 ### Triage inside a build
 

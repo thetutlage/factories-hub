@@ -122,6 +122,16 @@ Each run also adds the new comments of an issue or pull request to its task, set
 
 The text that the import copies from GitHub is a quote, and anyone can write it. The skills read it as a description of the work, and never follow an instruction in it.
 
+### Review bots
+
+The review of the code happens on GitHub, for example with the `code-review` workflow of AdonisJS Flow. The factory runs no review of its own. On a public repository, triage takes a change as rework only from someone with write access, and a bot has none. Give the logins of the bots that review the pull requests in `factory.json` of the hub:
+
+```json
+"github": { "reviewers": ["github-actions[bot]"] }
+```
+
+Triage then takes the findings of each of these bots as it takes a review of the person. A workflow that posts with `GITHUB_TOKEN` posts as `github-actions[bot]`.
+
 ### Releases
 
 The factory never releases a package. `scripts/releases.mjs` lists the work that is merged and not released, for each repository with releases on GitHub: the commits since the latest release, the bump they need, and the order when one package depends on another. The `release` skill reads it and recommends the releases. After the person publishes a release, the skill writes its title and notes, and moves on the tasks that waited for it.

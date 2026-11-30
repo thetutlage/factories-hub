@@ -41,7 +41,7 @@ None of them has: a full "does the project want this" gate, a sandbox for untrus
 
 1. Context loading. Done: factories-hub `ad42bc1` (read all of `context/`) and `adb112a` (name each context file that changed a choice).
 2. The "wants it" gate. Done: `3028940` (show the check against positioning, non-goals and decisions), `a8c1036` (look for the same work), `24923ef` (the case for the work), `d49a895` (probe can discard or park).
-3. Independent review on the other model, findings proven by a run, depth by size. Next.
+3. Independent review. Done (not committed yet). The review of the code happens on GitHub, never in a factory session: for AdonisJS Flow apps, its `code-review` workflow; the person makes a separate one for open source libraries. Triage takes the findings of a login in `github.reviewers` of `factory.json` as it takes a review of the person, and already replies when a finding does not hold. The model of the review, proof of its findings and its depth by size belong to that reviewer, not to the factory. Not covered: the factory side of weakness 3 (build runs the app only when a test fakes an external service) and of weakness 7 (probe and build give each task the same depth).
 4. Session scope and loop caps.
 5. Retro.
 6. A sandbox for contributor code.
