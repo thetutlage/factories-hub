@@ -42,7 +42,7 @@ Show each item under `## Context changes` in one list. The person can accept, ch
 
 Write each accepted item to `context/`:
 
-- For a new decision, copy `references/decision.md` to `context/decisions/<number>-<slug>.md`. Use the next free number.
+- For a new decision, copy `references/decision.md` to `context/decisions/<number>-<slug>.md`. Run `git -C <hub folder> fetch origin` first, and use the next free number on `origin/main`.
 - For all other items, change the text in the file that the item names.
 
 List the items that you wrote under `## Promoted`.
@@ -55,6 +55,7 @@ When a new decision replaces an old decision, set the status of the old decision
 2. When `source` is a pull request that is still open, the factory finished it in its own pull request. Close it with a comment that thanks its author and links the merged pull request: `gh pr close <url> --comment '<comment>'`.
 3. Set the status to `done`.
 4. When the task has an `exploration`, and each change task with that `exploration` is `done`, delete the folder of the exploration.
+5. Commit, and push the hub as the state machine gives for a change of status: `git -C <hub folder> push origin HEAD:main`. A folder of the factory has a detached `HEAD`. Push it all the same. When the push is rejected, fetch, rebase on `origin/main`, and push again. Nothing else pushes a commit that changes `context/`, so the task stays `accepting` until this push.
 
 ## Accepted by merge
 
@@ -63,7 +64,7 @@ The watcher script starts this part when each pull request of a change task is m
 1. The status must be `accepting`. If it is not, say the status, and stop.
 2. Under `## Review`, write `Accepted by merge on <date>`, and the link of each pull request.
 3. Do the steps of [Promote](#promote). Write each item under `## Context changes` as it is written. The person read the items in the body of the pull request, and the merge accepted them.
-4. Commit the files that you wrote in `context/`, `inbox.md` and the task. Then do the steps of [Finish](#finish).
+4. Do the steps of [Finish](#finish). Its last step commits the files that you wrote in `context/`, `inbox.md` and the task, and pushes them.
 
 ## Hand back
 
