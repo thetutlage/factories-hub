@@ -15,7 +15,7 @@ Read the task in `tasks/` that the request names. When the request names no task
 
 Read the task, and the code and the systems that it uses. Find each thing that the task leaves unsettled, and settle it. Do not assume.
 
-When a repository of the task has a Flow harness, read it first. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the Flow skills. Read each harness doc and each skill that is about the work.
+When a repository of the task has a harness, read it first. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the harness skills. Read each harness doc and each skill that is about the work.
 
 Settle how the code is written too, not only what the product does. Ask each implementation decision with your recommended answer, in a later group than the product answers that it depends on. Write the answers under `## Implementation decisions` of the task: the modules that change and their interfaces, the schema changes, the routes, a refactor to do first, and the tests with the seam that each test uses.
 
