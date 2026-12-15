@@ -266,13 +266,15 @@ export function removeTask(hub, folder, task) {
   git(['worktree', 'prune'], hub, { check: false })
 }
 
-// deletes the local task/<id> branch of a repository when each of its commits is on origin's task/<id>
+// Deletes the local task/<id> branch of a repository. A task that is `done` was accepted by the merge of its
+// pull request, and a squash merge leaves the commits of the branch on no branch of origin, so its branch
+// goes. A task that is `discarded` keeps its branch while it has commits that are not on origin's task/<id>.
 function removeBranch(hub, repo, task) {
   const branch = `task/${task.id}`
   const main = join(hub, 'repos', repo)
   if (!existsSync(main) || !git(['rev-parse', '--verify', '--quiet', branch], main, { check: false }).ok) return
   git(['fetch', '--quiet', 'origin'], main, { check: false })
-  if (git(['merge-base', '--is-ancestor', branch, `origin/${branch}`], main, { check: false }).ok) {
+  if (task.status === 'done' || git(['merge-base', '--is-ancestor', branch, `origin/${branch}`], main, { check: false }).ok) {
     git(['branch', '--quiet', '-D', branch], main)
   } else {
     log(`${basename(hub)}: kept ${branch} in repos/${repo}: it has commits that are not on origin`)

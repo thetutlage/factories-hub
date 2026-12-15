@@ -104,7 +104,7 @@ The factory runs on each agent that Paseo has as a provider: `claude`, `codex`, 
 
 ## Update the skills
 
-The skills are files in the hub, copied from this repository with the state machine (`.claude/state-machine.md`). Change them here, not in a hub, then update each hub:
+The skills are files in the hub, copied from this repository with the state machine (`.claude/state-machine.md`) and the scripts of `hub-template/scripts/` (`scripts/`). The skills and the scripts read the same task files, so they change together. Change them here, not in a hub, then update each hub:
 
 ```sh
 node scripts/update-skills.mjs                # the latest commit of skills.ref
