@@ -7,7 +7,7 @@ description: Accept — review a built change task with a person, and record the
 
 This skill helps a person review one change task. Only an accepted change task changes `context/`. Only this skill and the person change `context/`.
 
-**Product hub.** Run in the product hub. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply.
+**Product hub.** Run in the product hub: the current folder, or the folder of the hub that the request gives. The hub has `CLAUDE.md`, `context/`, `tasks/` and `explorations/` at its root. If they are missing, say that this is not a product hub, and stop. Read `CLAUDE.md` of the hub. It gives the path of each repository. Read each file in `context/` and in its folders, in full. A decision with the status `replaced by <number>` does not apply.
 
 **State machine.** `.claude/state-machine.md` gives each status, who changes it, and what to do at each change of status. Follow it.
 
@@ -27,14 +27,14 @@ Show:
 - Each acceptance criterion, with its evidence.
 - Each decision that the build made about the code.
 - The discovered work.
-- The pull request in each repository in `repos`, with its review comments that are still open. The person reads the diff on GitHub.
+- The pull request of the task, with its review comments that are still open. The person reads the diff on GitHub.
 
 ### Record the result
 
 Ask the person to accept or to reject the task. Write the result and the reason under `## Review`.
 
 - When the person rejects the task, ask what to do next. To build again, ask the person to write the changes as review comments on the pull request. Do not change the status: the watcher script gives the comments to triage. To change the task first, set the status to `draft`. Stop.
-- When the person accepts the task, ask if you must merge the pull requests. Merge only when the person says yes, with `gh pr merge --squash`. Then pull the default branch in each repository.
+- When the person accepts the task, ask if you must merge the pull requests. Merge only when the person says yes, with `gh pr merge --squash`. Then pull the default branch of the repository.
 
 ### Promote
 

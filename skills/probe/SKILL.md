@@ -15,7 +15,9 @@ Read the task in `tasks/` that the request names. When the request names no task
 
 Read the task, and the code and the systems that it uses. Find each thing that the task leaves unsettled, and settle it. Do not assume.
 
-When a repository of the task has a harness, read it first. `CLAUDE.md` or `AGENTS.md` of the repository gives the index of the harness docs and the table of the harness skills. Read each harness doc and each skill that is about the work.
+When the repository of the task has a harness, read it first: `CLAUDE.md` or `AGENTS.md` of the repository, and of each package that the task changes. They give the index of the harness docs and the table of the harness skills. Read each harness doc and each skill that is about the work.
+
+Settle `repo` and `packages`. A task changes one repository. When the work changes two repositories, split the task into one task for each, with `depends_on`, and settle it with the person. In a repository with packages, `packages` gives the folder of each package that the task changes, in the order of the build: a package before the packages that use it. Read the code to find them. The build has one session for each package, started in its folder, so a package that is missing from the list gets no session.
 
 Settle how the code is written too, not only what the product does. Ask each implementation decision with your recommended answer, in a later group than the product answers that it depends on. Write the answers under `## Implementation decisions` of the task: the modules that change and their interfaces, the schema changes, the routes, a refactor to do first, and the tests with the seam that each test uses.
 

@@ -77,7 +77,8 @@ Copy `references/change.md` to `tasks/T-<number>-<slug>.md`. Use the next free n
 1. Write the goal in plain words. Write each acceptance criterion as one result that a person can check. For how a page looks, point to the design. Do not write a size, a colour, a spacing or a position.
 2. For a fault, write the expected behavior, the actual behavior and the steps that cause the fault.
 3. Write each open question under `## Questions`.
-4. In `repos`, give the name of each repository that the task changes.
+4. In `repo`, give the name of the repository that the task changes. A task changes one repository. When the work changes two repositories, write one task for each, and set `depends_on`.
+   - In a repository with packages, give in `packages` the folder of each package that the task changes, for example `packages/sdk`. Give them in the order of the build: a package before the packages that use it. The build has one session for each package, started in its folder.
 5. In `decisions`, give the number of each decision that applies. Do not copy the text of a decision.
 6. Keep the task small. One task gives one change that a person can check. When the work gives two changes, write two tasks and set `depends_on`.
 

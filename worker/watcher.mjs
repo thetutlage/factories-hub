@@ -6,9 +6,9 @@
 // on its open pull requests starts a triage too. The activity of the factory itself is
 // not a change, so the replies and comments of its own sessions do not start a triage. A triage session
 // that ended before it pushed its hand-back gets it pushed, as a build does.
-import { existsSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { DRY, FACTORY_LOGIN, changeStatus, git, hubWorktree, log, pushHandBack, removeFolder, reportOnce, reportTarget, repoSlugs, sh, startSession } from './lib.mjs'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { DRY, FACTORY_LOGIN, changeStatus, codeFolder, git, hubFolder, hubWorktree, log, prepareTask, pushHandBack, reportOnce, reportTarget, repoSlugs, sessionFolder, sh, startSession, taskFolder } from './lib.mjs'
 
 const QUIET_MS = 5 * 60 * 1000
 const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'NEUTRAL', 'ERROR'])
@@ -76,11 +76,14 @@ function accepting(context, task) {
   }
 }
 
+// Accept changes only the hub, so its session starts in the hub worktree of the folder of the task.
 function startAccept({ name, hub, hubState, branch }, task, prs) {
-  const folder = join(hub, '.factory/accepts', task.id)
+  const folder = taskFolder(name, task.id)
+  const hubTree = hubFolder(folder)
   if (DRY) return log(`would accept ${task.id}: ${prs.map((pr) => pr.url).join(', ')}`)
-  hubWorktree(hub, folder, branch)
-  const agent = startSession(folder, `${name} accept ${task.id}`, `Use the accept skill for ${task.id}. The person merged each of its pull requests: ${prs.map((pr) => pr.url).join(', ')}. Its status is accepting.`, task)
+  mkdirSync(folder, { recursive: true })
+  hubWorktree(hub, hubTree, branch)
+  const agent = startSession(hubTree, hubTree, `${name} accept ${task.id}`, `Use the accept skill for ${task.id}. The hub is at ${hubTree}, the folder you start in. The person merged each of its pull requests: ${prs.map((pr) => pr.url).join(', ')}. Its status is accepting.`, task)
   hubState.accepts[task.id] = { agent, folder, started: new Date().toISOString() }
   log(`${name}: ${task.id} is merged, started its accept in session ${agent}`)
 }
@@ -91,8 +94,7 @@ function triage({ name, hub, hubState, branch, running }, task, prs) {
   const watch = (hubState.watch[task.id] ??= {})
   if (watch.agent && running(watch.agent)) return
   // the last triage ended before it pushed: push it, and look again at the next poll
-  const folder = join(hub, '.factory/triage', task.id)
-  if (watch.agent && pushHandBack(name, task, folder, branch, 'triage', () => true)) return
+  if (watch.agent && pushTriage(name, hub, task, branch)) return
 
   const { key, changes, reviewed } = fingerprint(hub, task, prs, watch.triagedAt)
   if (!changes.length || key === watch.triaged) return delete watch.pending
@@ -105,10 +107,30 @@ function triage({ name, hub, hubState, branch, running }, task, prs) {
 
   log(`${name}: triage of ${task.id} for ${changes.length} changes`)
   if (DRY) return log(`would start triage of ${task.id}:\n${changes.map((change) => `  - ${change}`).join('\n')}`)
-  hubWorktree(hub, folder, branch)
+  // triage judges the changes against the instructions of the code, so it starts where the build starts:
+  // in the folder of the first package of the task, or at the root of the repository
+  // A task written before `repo:` with more than one repository has no code folder: its triage starts in
+  // the hub worktree, as before.
+  let folder, cwd, where
+  if (task.repo) {
+    folder = prepareTask(name, hub, task, branch)
+    const pkg = task.packages[0] ?? null
+    cwd = sessionFolder(folder, task, pkg)
+    where = [
+      `The hub is at ${hubFolder(folder)}. The code is the repository ${task.repo}, at ${codeFolder(folder, task)}, on the branch task/${task.id}.`,
+      pkg ? `You start in the folder of its package ${pkg}. Its packages: ${task.packages.join(', ')}.` : 'You start at the root of the repository.',
+    ]
+  } else {
+    folder = taskFolder(name, task.id)
+    mkdirSync(folder, { recursive: true })
+    hubWorktree(hub, hubFolder(folder), branch)
+    cwd = hubFolder(folder)
+    where = [`The hub is at ${cwd}, the folder you start in.`]
+  }
   const target = reportTarget(name)
   const prompt = [
     `Use the triage skill for ${task.id}. Its pull requests: ${prs.map((pr) => pr.url).join(', ')}.`,
+    ...where,
     task.status === 'blocked' ? `${task.id} is blocked on the questions under its \`## Questions\`. The changes can answer them.` : '',
     'The changes since the last triage:',
     ...changes.map((change) => `- ${change}`),
@@ -117,7 +139,7 @@ function triage({ name, hub, hubState, branch, running }, task, prs) {
       : '',
   ].filter(Boolean).join('\n')
   watch.triagedAt = new Date().toISOString()
-  watch.agent = startSession(folder, `${name} triage ${task.id}`, prompt, task)
+  watch.agent = startSession(cwd, hubFolder(folder), `${name} triage ${task.id}`, prompt, task)
   watch.triaged = key
   delete watch.pending
   log(`${name}: started the triage of ${task.id} in session ${watch.agent}`)
@@ -128,7 +150,7 @@ const PR_QUERY = `query($owner: String!, $repo: String!, $number: Int!) { reposi
   reviews(last: 50) { nodes { id url state submittedAt author { login } } }
   comments(last: 50) { nodes { id url createdAt author { login } } }
   reviewThreads(last: 100) { nodes { comments(last: 20) { nodes { id url createdAt author { login } } } } }
-  commits(last: 1) { nodes { commit { oid committedDate author { user { login } }
+  commits(last: 1) { nodes { commit { oid committedDate author { user { login } } committer { user { login } }
     statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion detailsUrl } ... on StatusContext { context state targetUrl } } } } } } }
 } } }`
 
@@ -162,10 +184,13 @@ export function fingerprint(hub, task, prs, triagedAt) {
 
     const commit = data.commits.nodes[0]?.commit
     if (!commit) continue
-    const committer = commit.author?.user
-    if (committer && isPerson(committer) && Date.parse(commit.committedDate) > since) {
+    // the factory commits with a person as the author (`commitAuthor` of the config) and itself as the
+    // committer, so the committer tells a commit of the factory from a commit of a person
+    const author = commit.author?.user
+    const committer = commit.committer?.user
+    if (author && isPerson(author) && (!committer || isPerson(committer)) && Date.parse(commit.committedDate) > since) {
       ids.push(commit.oid)
-      changes.push(`a commit by ${committer.login} on ${pr.url}: ${commit.oid.slice(0, 7)}`)
+      changes.push(`a commit by ${author.login} on ${pr.url}: ${commit.oid.slice(0, 7)}`)
     }
     for (const check of commit.statusCheckRollup?.contexts.nodes ?? []) {
       const result = check.__typename === 'CheckRun' ? check.conclusion : check.state
@@ -186,7 +211,7 @@ export function fingerprint(hub, task, prs, triagedAt) {
 // ---- pull requests --------------------------------------------------------------------------------------
 
 // the pull requests of the task: `pull_requests` of the task, or the newest pull request of task/<id> in
-// each repository of the task. null when one is missing.
+// the repository of the task (in each repository of a task written before `repo:`). null when one is missing.
 export function pullRequests(hub, task) {
   if (task.prs.length) {
     return task.prs.map((url) => {
@@ -196,32 +221,30 @@ export function pullRequests(hub, task) {
   }
   const slugs = repoSlugs(hub)
   const prs = []
-  for (const repo of task.repos) {
+  for (const repo of task.repo ? [task.repo] : task.invalidRepos ?? []) {
     if (!slugs[repo]) return null
     const list = sh('gh', ['pr', 'list', '--repo', slugs[repo], '--head', `task/${task.id}`, '--state', 'all', '--limit', '1', '--json', 'number,state,url'], hub)
     const pr = JSON.parse(list.out)[0]
     if (!pr) return null
     prs.push({ ...pr, repo: slugs[repo] })
   }
-  return prs
+  return prs.length ? prs : null
 }
 
-// removes the accept folders of finished tasks, and the triage folders of tasks that left review and blocked,
-// once a hand-back they hold is pushed
+// The hub commits that the last triage of a task left in its folder, pushed. A triage of the earlier layout
+// has its own folder, .factory/triage/<id>.
+function pushTriage(name, hub, task, branch) {
+  const trees = [hubFolder(taskFolder(name, task.id)), join(hub, '.factory/triage', task.id)]
+  return trees.some((tree) => existsSync(tree) && pushHandBack(name, task, tree, branch, 'triage', () => true))
+}
+
+// Pushes the hand-back of each triage of a task that left review and blocked. worker.mjs removes the folder
+// of a task when it is done or discarded.
 function cleanUp({ name, hub, hubState, tasks, branch, running }) {
-  for (const [id, accept] of Object.entries(hubState.accepts)) {
-    const task = tasks.find((t) => t.id === id)
-    if (!['done', 'discarded'].includes(task?.status) || running(accept.agent)) continue
-    log(`${basename(hub)}: ${id} is ${task.status}, removing its accept folder`)
-    if (!DRY) removeFolder(hub, accept.folder, task)
-    delete hubState.accepts[id]
-  }
   for (const [id, watch] of Object.entries(hubState.watch)) {
     const task = tasks.find((t) => t.id === id)
     if (['review', 'blocked'].includes(task?.status) || running(watch.agent)) continue
-    const folder = join(hub, '.factory/triage', id)
-    if (task && watch.agent && pushHandBack(name, task, folder, branch, 'triage', () => true)) continue
-    if (!DRY && existsSync(folder)) removeFolder(hub, folder, task)
+    if (task && watch.agent && pushTriage(name, hub, task, branch)) continue
     delete watch.agent
     if (!task || ['done', 'discarded'].includes(task.status)) delete hubState.watch[id]
   }

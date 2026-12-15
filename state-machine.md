@@ -47,8 +47,8 @@ This file is the only place for the states of the factory and the rules that mov
 
 ## Each change of status
 
-1. Commit the task file, and push the hub. Give the hub's folder, the folder with `tasks/`, to each git command: `git -C <hub folder> push origin HEAD:main`. When the push is rejected, run `git -C <hub folder> fetch origin` and `git -C <hub folder> rebase origin/main`, then push again. Do not push again without the rebase. Never run these commands in a folder of `repos/`: there, `HEAD:main` pushes the branch of the task to `main` of that repository.
-2. When the hub has `scripts/sync-issues.mjs`, run `node scripts/sync-issues.mjs <id>`. The issue gets the label `status: <status>`. It is closed at `done` and `discarded`. For a task from GitHub, the label goes on the issue or the pull request in `source`, and nothing else of it changes (see "Work from GitHub").
+1. Commit the task file, and push the hub. Give the hub's folder, the folder with `tasks/`, to each git command: `git -C <hub folder> push origin HEAD:main`. When the push is rejected, run `git -C <hub folder> fetch origin` and `git -C <hub folder> rebase origin/main`, then push again. Do not push again without the rebase. Never run these commands in the folder of the code: there, `HEAD:main` pushes the branch of the task to `main` of the repository.
+2. When the hub has `scripts/sync-issues.mjs`, run `node scripts/sync-issues.mjs <id>` in the folder of the hub. The issue gets the label `status: <status>`. When the sync creates the issue, it writes its URL in `issue` of the task: commit the task, and push the hub again, so that a later sync does not create a second issue. It is closed at `done` and `discarded`. For a task from GitHub, the label goes on the issue or the pull request in `source`, and nothing else of it changes (see "Work from GitHub").
 
 ## The factory identity
 
@@ -57,13 +57,15 @@ Build, triage and accept on a factory machine use the factory identity on GitHub
 ## Build
 
 - Build takes the `ready` task with a `## Rework` section first. Then it takes the `ready` task with the lowest number, with each task in its `depends_on` at `done`.
-- Build opens one pull request in each repository of the task, and writes its URL in `pull_requests` of the task.
+- A change task changes one repository, in `repo`. Build opens one pull request for the task, and writes its URL in `pull_requests` of the task.
+- The worker builds a task with one session for each package in `packages`, in that order, on the branch `task/<id>`. Each session starts in the folder of its package, so the agent loads the instructions and the skills of that package. A task with no packages gets one session at the root of the repository. A session that is not the last one commits and pushes its part, keeps the status `building`, and writes `done` to the file that its request gives. The last session runs each check of the repository, opens or updates the pull request, and sets the status. A session that sets `blocked` ends the build.
+- The folder of a task is outside the checkout of the hub. It holds a worktree of the hub and a worktree of the repository, with copies of the skills of the hub in the repository. Build, triage and accept of the task use it. The worker removes it when the task is `done` or `discarded`.
 - The body of the pull request has the items under `## Deployment requirements`, `## Context changes` and `## Discovered work`. The person reads the deployment requirements before the merge. A merge accepts the task and these items.
 - In a task with `## Rework`, build makes each change that the section gives, on the same branch and pull request.
 - In a task with a pull request, build runs triage as a subagent when it starts, and again before it hands the task back. When a triage writes `## Rework`, build does it, and runs triage again. Build pushes and hands the task back only when a triage finds no change.
 - Build pushes only `task/<id>` to a repository of the product, never its default branch. The default branch changes only when the person merges a pull request.
 - Build does not wait for the checks on GitHub. It runs the checks of the repository, pushes, and sets the status. The watcher script gives each check result to triage.
-- When a build session ends with the task still `building` in the hub, the worker looks at the hub commits of the build folder that are not on the default branch. When each of them changes only the task's file or its screenshots, and sets a status other than `building`, the worker pushes them and syncs the issue. A session that may not push the default branch, such as Codex in `auto-review`, ends this way. Anything else is reported, and the person decides.
+- When a build session ends with the task still `building` in the hub, the worker looks at the hub commits of the folder of the task that are not on the default branch. When each of them changes only the task's file or its screenshots, and sets a status other than `building`, or the session of a package wrote `done` to its step file, the worker pushes them and syncs the issue. Anything else is reported, and the person decides.
 
 ## The watcher script
 

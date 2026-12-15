@@ -162,7 +162,7 @@ function newTask(item, repo, number) {
   let src = template
     .replace(/^id: .*$/m, () => `id: ${id}`)
     .replace(/^status: .*$/m, () => 'status: incoming')
-    .replace(/^repos: .*$/m, () => `repos: [${repo.name}]`)
+    .replace(/^repo:.*$/m, () => `repo: ${repo.name}`)
     .replace(/^source:.*$/m, () => `source: ${item.url}`)
     .replace(/^issue:.*$/m, () => `issue: ${item.kind === 'issue' ? item.url : ''}`.trimEnd())
     .replace(/^# .*$/m, () => `# ${title}`)

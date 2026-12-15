@@ -2,9 +2,9 @@
 // hub, changes of status, Paseo sessions and the reports to the fleet repository. state-machine.md gives
 // the rules that these scripts follow.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { hostname, homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { env as githubEnv } from './github.mjs'
 
 export const HOME = process.env.FACTORY_HOME ?? join(homedir(), '.factory')
@@ -63,11 +63,18 @@ export function readTasks(hub) {
       const fm = src.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
       const meta = Object.fromEntries(fm.split('\n').map((l) => l.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]))
       const list = (v) => (v || '').replace(/[[\]"]/g, '').split(',').map((x) => x.trim()).filter(Boolean)
+      // a task changes one repository. A task written before `repo:` gives it as the one item of `repos:`.
+      const repo = meta.repo || (list(meta.repos).length === 1 ? list(meta.repos)[0] : null)
       return {
         id: meta.id,
         file,
         status: meta.status,
-        repos: list(meta.repos),
+        repo,
+        // a task with more than one item in `repos:` is not valid. The builder reports it and builds nothing.
+        invalidRepos: !meta.repo && list(meta.repos).length > 1 ? list(meta.repos) : null,
+        // the folders of the repository that the task changes, in the order of its sessions, such as
+        // packages/protocol. None: one session at the root of the repository.
+        packages: list(meta.packages),
         deps: list(meta.depends_on),
         prs: list(meta.pull_requests),
         // the issue or pull request on GitHub that the task came from, or null for a task the hub started
@@ -105,13 +112,171 @@ export function hubWorktree(hub, folder, branch) {
   else git(['checkout', '--quiet', '--force', '--detach', branch], folder)
 }
 
-export function removeFolder(hub, folder, task) {
-  for (const repo of task?.repos ?? []) {
-    const tree = join(folder, 'repos', repo)
-    if (existsSync(tree)) git(['worktree', 'remove', '--force', tree], join(hub, 'repos', repo), { check: false })
+// ---- the folder of a task ---------------------------------------------------------------------------------
+//
+// Each task that the worker builds, triages or accepts has one folder, outside the checkout of the hub, so
+// that an agent that reads the instructions of each parent folder finds no second copy of the hub:
+//
+//   <hubsDir>/.work/<hub>/<id>/
+//     hub/                 a worktree of the hub, detached at the default branch
+//     <repo>/              a worktree of the repository of the task, on task/<id>
+//       .claude/skills/    copies of the skills of the hub (git ignores them)
+//       .agents/skills/    the same copies, for the agents other than Claude Code
+//       <package>/         the folder where a session of the package starts
+//
+// A session starts in the folder of a package, or at the root of the repository for a task with no
+// packages. An agent loads the instructions and the skills of the folders from the root of the repository
+// to the folder that it starts in, and only those: Codex and Antigravity load nothing of a package from a
+// session at the root. The prompt gives the path of the hub.
+
+export const taskFolder = (name, id) => join(config.hubsDir, '.work', name, id)
+export const hubFolder = (folder) => join(folder, 'hub')
+export const codeFolder = (folder, task) => join(folder, task.repo)
+
+// the folder where the session of a package starts: the package, or the root of the repository
+export function sessionFolder(folder, task, pkg) {
+  return pkg ? join(codeFolder(folder, task), pkg) : codeFolder(folder, task)
+}
+
+// Makes the folder of a task, or brings an existing one up to date: the worktree of the hub at the default
+// branch, the worktree of the repository on task/<id>, the files of `repos.<name>.copy` and the setup of
+// factory.json, the skills of the hub, and the settings of each session folder. For a task whose `source`
+// is a pull request of the repository, a new task/<id> starts from the head of that pull request, so the
+// commits of the contributor stay (state-machine.md, "A pull request of a contributor").
+export function prepareTask(name, hub, task, branch) {
+  const folder = taskFolder(name, task.id)
+  mkdirSync(folder, { recursive: true })
+  const hubTree = hubFolder(folder)
+  // a hub worktree with commits that are not on the default branch keeps them: the worker pushes them
+  // (pushHandBack) before it prepares the next session
+  const ahead = existsSync(hubTree) && Number(git(['rev-list', '--count', `${branch}..HEAD`], hubTree, { check: false }).out) > 0
+  if (ahead) log(`${name}: the hub worktree of ${task.id} has commits that are not on ${branch}, so it is not reset`)
+  else hubWorktree(hub, hubTree, branch)
+  const factory = factoryOf(hubTree)
+  const main = join(hub, 'repos', task.repo)
+  if (!existsSync(main)) sh('npx', ['-y', '@dean0x/mars', 'clone'], hub)
+  const tree = codeFolder(folder, task)
+  const taskBranch = `task/${task.id}`
+  git(['fetch', '--quiet', 'origin'], main)
+  if (!existsSync(tree)) {
+    const local = git(['rev-parse', '--verify', '--quiet', taskBranch], main, { check: false }).ok
+    const remote = git(['rev-parse', '--verify', '--quiet', `origin/${taskBranch}`], main, { check: false }).ok
+    let base = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], main, { check: false }).out || 'origin/main'
+    const pull = task.source?.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/)
+    if (!local && !remote && pull && pull[1] === repoSlugs(hub)[task.repo]) {
+      git(['fetch', '--quiet', 'origin', `pull/${pull[2]}/head`], main)
+      base = git(['rev-parse', 'FETCH_HEAD'], main).out
+    }
+    if (local) git(['worktree', 'add', '--quiet', tree, taskBranch], main)
+    else git(['worktree', 'add', '--quiet', '-b', taskBranch, tree, remote ? `origin/${taskBranch}` : base], main)
+  } else {
+    // a later session of the task: take the commits that a person or another machine pushed to task/<id>
+    git(['merge', '--quiet', '--ff-only', `origin/${taskBranch}`], tree, { check: false })
   }
-  git(['worktree', 'remove', '--force', folder], hub, { check: false })
+  for (const file of factory.repos?.[task.repo]?.copy ?? []) {
+    if (existsSync(join(main, file)) && !existsSync(join(tree, file))) cpSync(join(main, file), join(tree, file))
+  }
+  const setup = factory.repos?.[task.repo]?.setup
+  if (setup) {
+    const result = sh('sh', ['-c', setup], tree, { check: false })
+    if (!result.ok) log(`${name}: setup of ${task.repo} for ${task.id} failed, the sessions go on:\n${result.err || result.out}`)
+  }
+  copySkills(name, hubTree, tree)
+  for (const pkg of task.packages.length ? task.packages : [null]) {
+    const at = sessionFolder(folder, task, pkg)
+    if (!existsSync(at)) throw new Error(`${task.id} names the package ${pkg}, and ${task.repo} has no folder ${pkg}`)
+    writeSettings(hubTree, tree, at)
+  }
+  return folder
+}
+
+// Copies each skill of the hub into .claude/skills and .agents/skills of the repository, so that each agent
+// finds them from each folder of the repository. They are copies, not links: Antigravity skips a skill whose
+// folder is a link. Each session of a task gets the skills of the hub as they are at its start. A skill that
+// the repository itself has, with the same name, is not copied.
+function copySkills(name, hubTree, tree) {
+  const from = join(hubTree, '.claude/skills')
+  if (!existsSync(from)) return
+  for (const dir of ['.claude/skills', '.agents/skills']) {
+    mkdirSync(join(tree, dir), { recursive: true })
+    for (const skill of readdirSync(from)) {
+      if (!existsSync(join(from, skill, 'SKILL.md'))) continue
+      const to = join(tree, dir, skill)
+      if (existsSync(to) && git(['ls-files', '--error-unmatch', join(dir, skill)], tree, { check: false }).ok) {
+        log(`${name}: the repository has its own skill ${skill} in ${dir}, so the skill of the hub is not copied`)
+        continue
+      }
+      rmSync(to, { recursive: true, force: true })
+      cpSync(join(from, skill), to, { recursive: true, dereference: true })
+      exclude(tree, `/${dir}/${skill}/`)
+    }
+  }
+}
+
+// Claude Code reads the settings of the folder that a session starts in, and of no parent folder. The
+// settings of the hub (.claude/settings.json) go to .claude/settings.local.json of each session folder: its
+// deny rules and its rules for commands as they are, and its rules for edits of the hub and of repos/ as
+// rules for the worktrees of the task. The other agents have no such file: their mode gives their limits.
+function writeSettings(hubTree, tree, at) {
+  const path = join(hubTree, '.claude/settings.json')
+  if (!existsSync(path)) return
+  const settings = JSON.parse(readFileSync(path, 'utf8'))
+  const rewrite = (rule) => {
+    const edit = rule.match(/^(Edit|Write|Read)\(\/(repos\/\*\*|tasks\/\*\*|explorations\/\*\*)\)$/)
+    if (!edit) return [rule]
+    if (edit[2] === 'repos/**') return [`${edit[1]}(/${tree}/**)`]
+    return [`${edit[1]}(/${hubTree}/${edit[2]})`]
+  }
+  const permissions = settings.permissions ?? {}
+  const local = {
+    ...settings,
+    permissions: { ...permissions, allow: (permissions.allow ?? []).flatMap(rewrite), deny: permissions.deny ?? [] },
+  }
+  mkdirSync(join(at, '.claude'), { recursive: true })
+  writeFileSync(join(at, '.claude/settings.local.json'), `${JSON.stringify(local, null, 2)}\n`)
+  const relative = at === tree ? '' : `/${at.slice(tree.length + 1)}`
+  exclude(tree, `${relative}/.claude/settings.local.json`)
+}
+
+// adds a pattern to the exclude file of a repository, which each of its worktrees shares
+function exclude(tree, pattern) {
+  const path = resolve(tree, git(['rev-parse', '--git-common-dir'], tree).out, 'info/exclude')
+  const lines = existsSync(path) ? readFileSync(path, 'utf8').split('\n') : []
+  if (lines.includes(pattern)) return
+  mkdirSync(dirname(path), { recursive: true })
+  appendFileSync(path, `${pattern}\n`)
+}
+
+// Removes the folder of a task: its worktrees, its folder and the local task/<id> branch when each of its
+// commits is on origin. A folder of the earlier layout (.factory/<kind>/<id>, a worktree of the hub with
+// repos/<repo> inside) is removed too.
+export function removeTask(hub, folder, task) {
+  const repos = [task?.repo, ...(task?.invalidRepos ?? [])].filter(Boolean)
+  for (const repo of repos) {
+    const main = join(hub, 'repos', repo)
+    for (const tree of [join(folder, repo), join(folder, 'repos', repo)]) {
+      if (existsSync(tree)) git(['worktree', 'remove', '--force', tree], main, { check: false })
+    }
+    if (task && ['done', 'discarded'].includes(task.status)) removeBranch(hub, repo, task)
+  }
+  for (const tree of [hubFolder(folder), folder]) {
+    if (existsSync(join(tree, '.git'))) git(['worktree', 'remove', '--force', tree], hub, { check: false })
+  }
   rmSync(folder, { recursive: true, force: true })
+  git(['worktree', 'prune'], hub, { check: false })
+}
+
+// deletes the local task/<id> branch of a repository when each of its commits is on origin's task/<id>
+function removeBranch(hub, repo, task) {
+  const branch = `task/${task.id}`
+  const main = join(hub, 'repos', repo)
+  if (!existsSync(main) || !git(['rev-parse', '--verify', '--quiet', branch], main, { check: false }).ok) return
+  git(['fetch', '--quiet', 'origin'], main, { check: false })
+  if (git(['merge-base', '--is-ancestor', branch, `origin/${branch}`], main, { check: false }).ok) {
+    git(['branch', '--quiet', '-D', branch], main)
+  } else {
+    log(`${basename(hub)}: kept ${branch} in repos/${repo}: it has commits that are not on origin`)
+  }
 }
 
 // The side effects of a change of status, as state-machine.md gives them: commit, push with a rebase when
@@ -126,7 +291,7 @@ export function setStatus(folder, task, from, to, message, branch) {
   git(['commit', '--quiet', '-m', message], folder)
   for (let attempt = 0; attempt < 3; attempt++) {
     if (git(['push', '--quiet', 'origin', 'HEAD:main'], folder, { check: false }).ok) {
-      if (existsSync(join(folder, 'scripts/sync-issues.mjs'))) sh('node', ['scripts/sync-issues.mjs', task.id], folder, { check: false })
+      syncIssue('', folder, task, branch)
       return true
     }
     git(['fetch', '--quiet', 'origin'], folder)
@@ -163,15 +328,33 @@ export function pushHandBack(name, task, folder, branch, kind, accept) {
       return false
     }
     if (git(['push', '--quiet', 'origin', `HEAD:${branch.replace(/^origin\//, '')}`], folder, { check: false }).ok) {
-      if (existsSync(join(folder, 'scripts/sync-issues.mjs'))) {
-        const sync = sh('node', ['scripts/sync-issues.mjs', task.id], folder, { check: false })
-        if (!sync.ok) log(`${name}: ${task.id}: the issue sync failed: ${sync.err || sync.out}`)
-      }
+      syncIssue(name, folder, task, branch)
       return true
     }
     git(['fetch', '--quiet', 'origin'], folder, { check: false })
   }
   return false
+}
+
+// Syncs the issue of a task (scripts/sync-issues.mjs of the hub). A sync that creates the issue writes its URL
+// in the task file: the URL is committed and pushed, so that a later sync does not create a second issue.
+// A push that is rejected is tried again after a rebase, three times at most.
+function syncIssue(name, folder, task, branch) {
+  if (!existsSync(join(folder, 'scripts/sync-issues.mjs'))) return
+  const sync = sh('node', ['scripts/sync-issues.mjs', task.id], folder, { check: false })
+  if (!sync.ok) return log(`${name}: ${task.id}: the issue sync failed: ${sync.err || sync.out}`)
+  const file = join('tasks', task.file)
+  if (git(['status', '--porcelain', '--', file], folder).out === '') return
+  git(['add', file], folder)
+  git(['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', `chore: link the issue of ${task.id}`], folder)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (git(['push', '--quiet', 'origin', `HEAD:${branch.replace(/^origin\//, '')}`], folder, { check: false }).ok) return
+    git(['fetch', '--quiet', 'origin'], folder, { check: false })
+    if (!git(['rebase', '--quiet', branch], folder, { check: false }).ok) {
+      git(['rebase', '--abort'], folder, { check: false })
+      return log(`${name}: ${task.id}: the link of its issue could not be pushed`)
+    }
+  }
 }
 
 // a change of status in a short-lived worktree of the hub
@@ -196,19 +379,22 @@ export function sessions() {
   return (id) => agents.some((agent) => id && agent.id.startsWith(id) && agent.status === 'running')
 }
 
-// a Paseo session in a folder of the hub, for a task: its provider is the task's `provider`, else the one of
-// factory.json, and its mode is the one `build.modes` gives that provider, so nobody answers its prompts.
-// `build.thinking` is one level for each provider, or one for all; a provider with none gets no thinking
-// option, so the effort comes from the settings of the person, or from the model (Antigravity).
-export function startSession(folder, title, prompt, task) {
-  const factory = factoryOf(folder)
+// a Paseo session that starts in `folder`, for a task: in a folder of the repository (build, triage), or in
+// the hub worktree (accept). Its provider is the task's `provider`, else the one of factory.json of the
+// hub worktree `hubTree`, and its mode is the one `build.modes` gives that provider, so nobody answers its
+// prompts. `build.thinking` is one level for each provider, or one for all; a provider with none gets no
+// thinking option, so the effort comes from the settings of the person, or from the model (Antigravity).
+export function startSession(folder, hubTree, title, prompt, task) {
+  const factory = factoryOf(hubTree)
   const provider = task?.provider ?? factory.build?.provider ?? 'claude'
   const name = provider.split('/')[0]
   const mode = factory.build?.modes?.[name] ?? factory.build?.mode ?? 'auto'
   const levels = factory.build?.thinking
   const thinking = typeof levels === 'object' ? levels?.[name] : levels
   if (DRY) return log(`would start the session "${title}" in ${folder} with ${provider} in ${mode}`)
-  linkForAgents(folder)
+  // a session in a folder of the hub (accept) gets the links of the hub; a session in a repository uses
+  // the instructions and the skills of the repository
+  if (existsSync(join(folder, 'tasks'))) linkForAgents(folder)
   return paseo([
     'run', '--no-wait', '--quiet',
     ...Object.entries(SESSION_ENV).flatMap(([key, value]) => ['--env', `${key}=${value}`]),

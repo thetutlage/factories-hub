@@ -1,4 +1,4 @@
-// Mirrors hub tasks to GitHub issues, in the first repository of each task. A task takes part when its front
+// Mirrors hub tasks to GitHub issues, in the repository of each task. A task takes part when its front
 // matter has an `issue:` key. An empty `issue:` creates the issue and writes its URL back. A filled one updates
 // the issue's title, body, milestone and `status: <status>` label, and closes it when the task is done or
 // discarded. The hub task stays the source. Milestone titles come from `issues.milestones` in factory.json.
@@ -57,7 +57,8 @@ function parse(file) {
   const meta = Object.fromEntries(fm.split('\n').map((l) => l.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]))
   const list = (v) => (v || '').replace(/[[\]"]/g, '').split(',').map((x) => x.trim()).filter(Boolean)
   const source = meta.source?.match(/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)/)
-  const repo = source ? source[1] : REPOS[list(meta.repos)[0]]
+  // a task changes one repository: `repo:`, or the one item of `repos:` of a task written before it
+  const repo = source ? source[1] : REPOS[meta.repo || list(meta.repos)[0]]
   return { file, src, meta, body, repo, source: source && { repo: source[1], number: source[2] }, deps: list(meta.depends_on), title: body.match(/^# (.+)$/m)[1] }
 }
 

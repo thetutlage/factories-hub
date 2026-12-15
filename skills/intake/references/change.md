@@ -3,7 +3,8 @@ id: T-000
 status: draft
 milestone:
 exploration:
-repos: []
+repo:
+packages: []
 depends_on: []
 decisions: []
 source:

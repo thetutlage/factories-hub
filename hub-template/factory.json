@@ -7,7 +7,7 @@
   "repos": {},
   "build": {
     "provider": "claude",
-    "modes": { "claude": "auto", "codex": "auto-review", "antigravity": "full-access" },
+    "modes": { "claude": "auto", "codex": "full-access", "antigravity": "full-access" },
     "thinking": { "claude": "high", "codex": "high" }
   }
 }

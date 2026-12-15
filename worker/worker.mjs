@@ -16,7 +16,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builder } from './builder.mjs'
 import { drafts } from './drafts.mjs'
-import { DRY, HOME, HOST, act, config, factoryOf, git, hubWorktree, log, readTasks, report, reportOnce, saveState, sessions, sh, state } from './lib.mjs'
+import { DRY, HOME, HOST, act, config, factoryOf, git, hubWorktree, log, readTasks, removeTask, report, reportOnce, saveState, sessions, sh, state, taskFolder } from './lib.mjs'
 import { watcher } from './watcher.mjs'
 
 // ---- one poll at a time ---------------------------------------------------------------------------------
@@ -132,9 +132,31 @@ function pollHub(url, name) {
   const context = { name, hub, hubState, tasks: readTasks(hub), branch, running: sessions() }
   watcher(context)
   builder(context)
+  cleanUpTasks(context)
   importFromGitHub(context)
   // after both, so the draft state follows the statuses they set in this poll
   drafts({ ...context, tasks: readTasks(hub) })
+}
+
+// Removes the folder of each task that is done or discarded, when no session of it runs: its build, its
+// triage and its accept share it. A folder of the earlier layout, recorded in the state, goes too.
+function cleanUpTasks({ name, hub, hubState, tasks, running }) {
+  hubState.accepts ??= {}
+  hubState.watch ??= {}
+  const ids = new Set([...Object.keys(hubState.builds), ...Object.keys(hubState.accepts)])
+  for (const id of ids) {
+    const task = tasks.find((t) => t.id === id)
+    if (!['done', 'discarded'].includes(task?.status)) continue
+    const records = [hubState.builds[id], hubState.accepts[id], hubState.watch[id]].filter(Boolean)
+    if (records.some((record) => running(record.agent))) continue
+    log(`${name}: ${id} is ${task.status}, removing its folder`)
+    if (!DRY) {
+      const folders = new Set([taskFolder(name, id), ...records.map((record) => record.folder).filter(Boolean), join(hub, '.factory/triage', id)])
+      for (const folder of folders) if (existsSync(folder)) removeTask(hub, folder, task)
+    }
+    delete hubState.builds[id]
+    delete hubState.accepts[id]
+  }
 }
 
 // The import of the issues and pull requests of GitHub, every `github.import.every` hours (24 by default), in
