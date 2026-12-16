@@ -16,7 +16,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builder } from './builder.mjs'
 import { drafts } from './drafts.mjs'
-import { DRY, HOME, HOST, act, config, factoryOf, git, hubWorktree, log, readTasks, removeTask, report, reportOnce, saveState, sessions, sh, state, taskFolder } from './lib.mjs'
+import { DRY, HOME, HOST, LONG_MS, act, config, factoryOf, git, hubWorktree, log, readTasks, removeTask, report, reportOnce, saveState, sessions, sh, state, taskFolder } from './lib.mjs'
 import { watcher } from './watcher.mjs'
 
 // ---- one poll at a time ---------------------------------------------------------------------------------
@@ -50,8 +50,16 @@ function poll() {
 
   // the fleet: a clone that only the worker reads
   const fleetDir = join(HOME, 'fleet')
+  // A pull that fails, for example while GitHub cannot be reached, does not stop the poll: the hubs of the
+  // last pull are polled. It is logged once for each new failure.
   if (!existsSync(fleetDir)) git(['clone', '--quiet', config.fleet, fleetDir], HOME)
-  else git(['pull', '--quiet', '--ff-only'], fleetDir)
+  else {
+    const pulled = git(['pull', '--quiet', '--ff-only'], fleetDir, { check: false })
+    const failure = pulled.ok ? null : (pulled.err || pulled.out).split('\n')[0]
+    if (failure && state.fleetPullFailure !== failure) log(`the worker could not pull the fleet, and polls the hubs of the last pull: ${failure}`)
+    if (failure) state.fleetPullFailure = failure
+    else delete state.fleetPullFailure
+  }
   const urls = JSON.parse(readFileSync(join(fleetDir, 'hubs.json'), 'utf8'))
 
   for (const url of urls) {
@@ -108,7 +116,7 @@ function pollHub(url, name) {
     if (!DRY && !existsSync(join(hub, 'scripts/setup.mjs'))) return reportOnce(hubState, 'not-a-hub', name, `\`${name}\` has no \`scripts/setup.mjs\`, so it is not a factory hub. The worker skips it.`)
     log(`${name}: running setup`)
     if (!DRY) {
-      const setup = sh('node', ['scripts/setup.mjs'], hub, { check: false })
+      const setup = sh('node', ['scripts/setup.mjs'], hub, { check: false, timeout: LONG_MS })
       if (!setup.ok) return reportOnce(hubState, 'setup-failed', name, `The setup failed. The worker tries it again on each poll:\n\n\`\`\`\n${(setup.err || setup.out).slice(-1500)}\n\`\`\``)
     }
     hubState.ready = true
@@ -174,7 +182,7 @@ function importFromGitHub({ name, hub, hubState, branch }) {
   hubState.importTriedAt = new Date().toISOString()
   const folder = join(hub, '.factory/import')
   hubWorktree(hub, folder, branch)
-  const result = sh('node', ['scripts/import-github.mjs'], folder, { check: false })
+  const result = sh('node', ['scripts/import-github.mjs'], folder, { check: false, timeout: LONG_MS })
   if (!result.ok) {
     return reportOnce(hubState, 'import-failed', name, `The import from GitHub failed. The worker tries it again in an hour:\n\n\`\`\`\n${(result.err || result.out).slice(-1500)}\n\`\`\``)
   }

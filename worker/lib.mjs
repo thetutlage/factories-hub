@@ -33,12 +33,20 @@ export function log(message) {
   if (!DRY) appendFileSync(join(HOME, 'worker.log'), `${line}\n`)
 }
 
-export function sh(bin, args, cwd, { check = true } = {}) {
-  const result = spawnSync(bin, args, { cwd, encoding: 'utf8' })
+// Each command has a time limit, so one stalled call, such as a git fetch over a network that hangs, cannot
+// freeze the poll of every hub: launchd starts no new poll while one runs. A command that installs or sets
+// up takes LONG_MS.
+export const COMMAND_MS = 3 * 60 * 1000
+export const LONG_MS = 30 * 60 * 1000
+
+export function sh(bin, args, cwd, { check = true, timeout = COMMAND_MS } = {}) {
+  const result = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout, killSignal: 'SIGKILL' })
+  const timedOut = result.error?.code === 'ETIMEDOUT'
+  const err = timedOut ? `timed out after ${Math.round(timeout / 1000)}s` : (result.stderr ?? '').trim() || (result.error?.message ?? '')
   if (check && result.status !== 0) {
-    throw new Error(`${bin} ${args.join(' ')} failed in ${cwd}:\n${result.stderr || result.stdout}`)
+    throw new Error(`${bin} ${args.join(' ')} failed in ${cwd}:\n${timedOut ? err : result.stderr || result.stdout || err}`)
   }
-  return { ok: result.status === 0, out: (result.stdout ?? '').trim(), err: (result.stderr ?? '').trim() }
+  return { ok: result.status === 0, out: (result.stdout ?? '').trim(), err }
 }
 
 // a command that changes something; with --dry-run it is only logged
@@ -154,7 +162,7 @@ export function prepareTask(name, hub, task, branch) {
   else hubWorktree(hub, hubTree, branch)
   const factory = factoryOf(hubTree)
   const main = join(hub, 'repos', task.repo)
-  if (!existsSync(main)) sh('npx', ['-y', '@dean0x/mars', 'clone'], hub)
+  if (!existsSync(main)) sh('npx', ['-y', '@dean0x/mars', 'clone'], hub, { timeout: LONG_MS })
   const tree = codeFolder(folder, task)
   const taskBranch = `task/${task.id}`
   git(['fetch', '--quiet', 'origin'], main)
@@ -178,7 +186,7 @@ export function prepareTask(name, hub, task, branch) {
   }
   const setup = factory.repos?.[task.repo]?.setup
   if (setup) {
-    const result = sh('sh', ['-c', setup], tree, { check: false })
+    const result = sh('sh', ['-c', setup], tree, { check: false, timeout: LONG_MS })
     if (!result.ok) log(`${name}: setup of ${task.repo} for ${task.id} failed, the sessions go on:\n${result.err || result.out}`)
   }
   copySkills(name, hubTree, tree)
