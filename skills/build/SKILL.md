@@ -54,7 +54,7 @@ Read these files:
    - In a session of a package, change the code of your package. A package later in the order gets its own session. When your part needs a change in a package earlier in the order, make it, and write it under `## Evidence`.
 3. Write an automated test for each acceptance criterion that describes a behaviour. Use the test tools of the repository. Do not write a test for how a page looks, for a static page or for a config file. Prove those criteria with a screenshot, the output of a command or the changed file.
 4. When you see other work that is necessary, write it under `## Discovered work`. Do not do it.
-5. In a task with `## Rework`, make each change that the section gives, on the same branch. In a session of a package, make the items of your package, and mark each one done: `- [x]`. After the push in step 7, reply on each comment that an item links, with what changed. Send each reply as its own command, with no shell function or loop, so that the permission rules match it: `gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment id>/replies -f body='<reply>'` for a review comment, and `gh pr comment <url> --body '<reply>'` for a comment on the conversation. Then write each item under `## Evidence` with what changed. The last session removes `## Rework` when each item is done.
+5. In a task with `## Rework`, make each change that the section gives, on the same branch. In a session of a package, make the items of your package, and mark each one done: `- [x]`. After the push in step 8, reply on each comment that an item links, with what changed. Send each reply as its own command, with no shell function or loop, so that the permission rules match it: `gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment id>/replies -f body='<reply>'` for a review comment, and `gh pr comment <url> --body '<reply>'` for a comment on the conversation. Then write each item under `## Evidence` with what changed. The last session removes `## Rework` when each item is done.
 
 ## 4. Stop rule
 
@@ -77,11 +77,24 @@ When a test of the change fakes an external service, the tests do not prove that
 
 - When a flow fails, fix the code, run the checks again, and use the flow again. Do this until each flow works.
 - When you cannot use a flow, for example because it needs a token that you do not have, or it changes a real account, do not block the task. Open the pull request. Under `## Evidence` and in the pull request, write each flow that you did not use, and the steps for the person to use it after the deploy.
-- When each flow works, write a report under `## Evidence`: each flow, what you did, and the result. Add a screenshot of each flow, as step 6 gives.
+- When each flow works, write a report under `## Evidence`: each flow, what you did, and the result. Add a screenshot of each flow, as step 7 gives.
 
 When no test of the change fakes an external service, do not run the app for this check.
 
-## 6. Write the evidence
+## 6. Review the change
+
+For a change task, review the change of your package with Beacon, and fix each finding before you write the evidence. When your package has no code review skill of Beacon in `.claude/skills/`, write that under `## Evidence`, and go on.
+
+1. Commit the work on the branch. Invoke the code review skill of Beacon of your package, and follow it from the folder of your package. Ask it for each finding, on the changes of the branch: its plan comes from `npx beacon review-plan origin/<default branch> HEAD --all-findings`. Without `--all-findings`, the plan keeps only some of the findings.
+2. Fix each finding that the review gives, of each severity. Do not skip a finding, and do not leave it for the person.
+   - When the fix needs a decision that changes what the product does, or goes against an acceptance criterion or a decision of the task, use the stop rule.
+3. Commit the fixes, and run the checks of step 5 again. Then review again, with only the files that changed after the last review: `npx beacon review-plan origin/<default branch> HEAD --all-findings --since <the commit of the last review>`.
+4. Repeat steps 2 and 3 until a review gives no finding. When a review still gives findings after three rounds, write each one under `## Questions`, commit the work on the branch, and push it. Set the status to `blocked`. End the run.
+5. Under `## Evidence`, write each round of review: its range, and each finding with the change that fixed it.
+
+Do not commit the file of the findings, such as `tmp/code-review.json`.
+
+## 7. Write the evidence
 
 For a change task, write these items under `## Evidence`. In a session of a package, write them under `### <package>` of `## Evidence`, and keep the parts of the other packages.
 
@@ -90,7 +103,7 @@ For a change task, write these items under `## Evidence`. In a session of a pack
 - Each acceptance criterion, with its proof (a test, a screenshot, an output or a file), and the result.
 - Each decision that you made about the code, with its reason.
 - Each file of `context/` that changed a choice, and the choice that it changed. Name only a file that you read in this run. Write `None` when no file changed a choice. Do not write this item on GitHub.
-- When the change shows something to a person, a screenshot of each page and each state that changed. Take them with a headless browser. Save them in the hub in `tasks/T-<id>/`, and show each one as an image (step 7).
+- When the change shows something to a person, a screenshot of each page and each state that changed. Take them with a headless browser. Save them in the hub in `tasks/T-<id>/`, and show each one as an image (step 8).
 - When the change adds or changes a public API, a code example of each API, written as a developer of the package uses it. Under each example, write which parts the types enforce, each with the type test that proves it, and which cases the API handles when it runs, each with the test that proves it.
 
 For a change task, write `## Deployment requirements` again on each build, a rework too, and add the section before `## Questions` when the task has none. Read the whole diff of each branch against the default branch, not only the changes of this run. Write each thing that a person does before or after the merge, so that the change works on staging and on production:
@@ -103,7 +116,7 @@ For a change task, write `## Deployment requirements` again on each build, a rew
 
 For each item, say the environment (staging, production or both) and the order (before the merge, before the deploy, or after it). Keep the items that probe wrote. When there is nothing to do, write `None.`
 
-## 7. Finish
+## 8. Finish
 
 In a change task with a pull request, the last session runs triage again before it pushes (see "Triage").
 
@@ -131,7 +144,7 @@ In a task with a pull request, the first session runs triage when it starts, and
 Run the triage skill as a subagent. Give it this request: `Use the triage skill for <id>. It runs inside a build.` Add the folder of the hub, the folder of the code, the command that prints the changes and the command that reports a fault, from your request. Wait for its hand back.
 
 - When triage wrote a question under `## Questions`, use the stop rule.
-- When triage wrote new items under `## Rework`, read each item and the comment or the check that it links. Do each item by step 3. Run the checks by step 5, and update the evidence by step 6.
+- When triage wrote new items under `## Rework`, read each item and the comment or the check that it links. Do each item by step 3. Run the checks by step 5, review by step 6, and update the evidence by step 7.
 - When triage handed back a way out other than `nothing`, run triage again. When it hands back `nothing`, go on.
 
 ## Hand back
