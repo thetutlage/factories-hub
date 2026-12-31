@@ -1,7 +1,8 @@
-// The scorer: evaluates each change task in `review` against the scorers declared in `scorers/<slug>/scorer.md`
-// of the hub (open-factory-spec scorer frontmatter). Each (task, scorer, PR head SHA) is graded at most once,
-// observe-only: the score session records the verdict under `## Scores` in the task file and posts one comment
-// on the pull request using the factory identity, without changing task status or repository code.
+// The scorer: evaluates each change task in `review` against hub scorers in `scorers/<slug>/config.json`
+// + `scorers/<slug>/rubrics/*.json` (following the Tessl-style prepare -> reviewer.md -> score.mjs flow).
+// Each (task, scorer, PR head SHA) is graded at most once, observe-only: the score session records one line
+// under `## Scores` in the task file and posts the computed Markdown report on the pull request using the
+// factory identity, without changing task status or repository code.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ import { pullRequests } from './watcher.mjs'
 export function scorer(context) {
   const { name, hub, hubState, tasks, branch, running } = context
   hubState.scores ??= {}
-  const scorers = readScorers(hub).filter((item) => item.stages.includes('build') && item.samplingRate > 0)
+  const scorers = readScorers(hub).filter((item) => item.samplingRate > 0)
   if (!scorers.length) return
 
   for (const task of tasks.filter((item) => item.status === 'review' && item.repo)) {
@@ -58,13 +59,13 @@ function scoreTask({ name, hub, hubState, branch, running }, task, scorers) {
     const workFolder = prepareTask(name, hub, task, branch)
     const pkg = task.packages[0] ?? null
     const cwd = sessionFolder(workFolder, task, pkg)
-    const scorerPath = join(hubFolder(workFolder), 'scorers', item.slug, 'scorer.md')
+    const prUrl = prs[0].url
     const prompt = [
       `Use the score skill for ${task.id}.`,
       `The hub is at ${hubFolder(workFolder)}. The code is the repository ${task.repo}, at ${codeFolder(workFolder, task)}, on the branch task/${task.id}.`,
-      `The scorer file is ${scorerPath} (slug: ${item.slug}).`,
-      `Its pull requests: ${prs.map((pr) => `${pr.url} (head ${pr.headRefOid ?? 'HEAD'})`).join(', ')}.`,
-      'Observe-only: record the verdict under `## Scores` in the task file and post one score comment on the pull request. Do not change code or task status.',
+      `The scorer slug is ${item.slug}.`,
+      `The pull request is ${prUrl} (head ${prs[0].headRefOid ?? 'HEAD'}).`,
+      'Observe-only: follow the score skill (prepare -> isolated reviewer -> score -> record under ## Scores and post the report). Do not change code or task status.',
     ].join('\n')
 
     const agent = startSession(cwd, hubFolder(workFolder), `${name} score ${task.id} ${item.slug}`, prompt, task, {
@@ -78,62 +79,28 @@ function scoreTask({ name, hub, hubState, branch, running }, task, scorers) {
   }
 }
 
-// Reads `scorers/<slug>/scorer.md` definitions from the hub using zero-dependency frontmatter parsing.
+// Reads `scorers/<slug>/config.json` definitions from the hub (each must have a rubrics/ folder with .json files).
 export function readScorers(hub) {
   const dir = join(hub, 'scorers')
   if (!existsSync(dir)) return []
   const items = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
-    const file = join(dir, entry.name, 'scorer.md')
-    if (!existsSync(file)) continue
-    const parsed = parseScorerFrontmatter(readFileSync(file, 'utf8'), entry.name)
-    if (parsed) items.push(parsed)
+    const configPath = join(dir, entry.name, 'config.json')
+    const rubricsDir = join(dir, entry.name, 'rubrics')
+    if (!existsSync(configPath) || !existsSync(rubricsDir)) continue
+    if (!readdirSync(rubricsDir).some((file) => file.endsWith('.json'))) continue
+    const config = JSON.parse(readFileSync(configPath, 'utf8'))
+    const rate = config.samplingRate === undefined ? 100 : Number(config.samplingRate)
+    items.push({
+      slug: entry.name,
+      name: config.name ?? entry.name,
+      repos: Array.isArray(config.repos) ? config.repos.filter((repo) => typeof repo === 'string' && repo) : [],
+      samplingRate: Number.isFinite(rate) ? rate : 100,
+      provider: typeof config.provider === 'string' && config.provider ? config.provider : null,
+    })
   }
   return items.sort((a, b) => a.slug.localeCompare(b.slug))
-}
-
-export function parseScorerFrontmatter(src, slug) {
-  const match = src.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  if (!match) return null
-  const lines = match[1].split(/\r?\n/)
-  const scalar = (key) => {
-    const line = lines.find((item) => new RegExp(`^${key}:\\s*`).test(item))
-    if (!line) return null
-    return line.replace(new RegExp(`^${key}:\\s*`), '').trim().replace(/^['"]|['"]$/g, '') || null
-  }
-  const stages = parseYamlStringList(lines, 'stages')
-  const repos = parseYamlStringList(lines, 'repos')
-  const rawRate = scalar('samplingRate')
-  const samplingRate = rawRate === null ? 100 : Number(rawRate)
-  const rawPassing = scalar('passingScore')
-  const passingScore = rawPassing === null ? 0.8 : Number(rawPassing)
-  return {
-    slug,
-    name: scalar('name') ?? slug,
-    stages,
-    repos,
-    passingScore: Number.isFinite(passingScore) ? passingScore : 0.8,
-    samplingRate: Number.isFinite(samplingRate) ? samplingRate : 100,
-    // allow either `provider` (factories-hub style, e.g. codex/gpt-5.4) or `model` (open-factory-spec)
-    provider: scalar('provider') ?? scalar('model') ?? null,
-  }
-}
-
-function parseYamlStringList(lines, key) {
-  const index = lines.findIndex((line) => new RegExp(`^${key}:\\s*`).test(line))
-  if (index === -1) return []
-  const inline = lines[index].replace(new RegExp(`^${key}:\\s*`), '').trim()
-  if (inline.startsWith('[') && inline.endsWith(']')) {
-    return inline.slice(1, -1).split(',').map((item) => item.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean)
-  }
-  const values = []
-  for (let i = index + 1; i < lines.length; i++) {
-    const item = lines[i].match(/^\s+-\s+(.+)$/)
-    if (!item) break
-    values.push(item[1].trim().replace(/^['"]|['"]$/g, ''))
-  }
-  return values
 }
 
 // Deterministic sampling in [0, 99] so repeated 2-minute polls never re-roll probability for the same PR head.

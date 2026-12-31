@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "ScorerConfig",
+  "description": "JSON Schema for a hub scorer configuration file (scorers/<slug>/config.json).",
+  "type": "object",
+  "required": ["judges"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name for this scorer. Defaults to the folder slug."
+    },
+    "description": {
+      "type": "string"
+    },
+    "repos": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "description": "Optional list of repository names this scorer applies to. Omit to score every repository in the hub."
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional Paseo provider override for this scorer (e.g. 'codex' or 'claude/sonnet')."
+    },
+    "samplingRate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 100,
+      "description": "Percentage of eligible pull request heads to score (0 disables automatic scoring)."
+    },
+    "passing_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 80,
+      "description": "Minimum 0-100 score considered passing."
+    },
+    "validation_weight": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.2,
+      "description": "Weight of deterministic script checks in the overall score (0-1)."
+    },
+    "judges": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Per-judge weight map keyed by rubric filename stem in rubrics/<stem>.json. Judge weights plus validation_weight must sum to 1.0.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["weight"],
+        "additionalProperties": false,
+        "properties": {
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    }
+  }
+}

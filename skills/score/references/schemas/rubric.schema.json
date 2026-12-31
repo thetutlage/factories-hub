@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rubric.schema.json",
+  "title": "ScorerRubric",
+  "description": "JSON Schema for scorer rubric files (scorers/<slug>/rubrics/<stem>.json).",
+  "type": "object",
+  "required": ["evaluation_target", "scale", "reference_examples", "dimensions"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "evaluation_target": {
+      "type": "string",
+      "description": "Which artifact this rubric evaluates (for example 'diff', 'task', 'tests', or 'all')."
+    },
+    "scope": {
+      "type": "string",
+      "description": "Human-readable description of what is being evaluated."
+    },
+    "scale": {
+      "type": "object",
+      "required": ["min", "max"],
+      "additionalProperties": false,
+      "properties": {
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "reference_examples": {
+      "type": "object",
+      "required": ["judging_guidelines", "good_overall_examples", "bad_overall_examples"],
+      "additionalProperties": false,
+      "properties": {
+        "judging_guidelines": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "good_overall_examples": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "bad_overall_examples": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "weight", "question", "scores"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "name": { "type": "string" },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "question": { "type": "string" },
+          "rationale": { "type": "string" },
+          "scores": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": ["score", "anchor", "example"],
+              "additionalProperties": false,
+              "properties": {
+                "score": { "type": "number" },
+                "anchor": { "type": "string" },
+                "example": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scoring_notes": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

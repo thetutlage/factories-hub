@@ -83,7 +83,7 @@ The worker keeps the draft state of each open pull request of a task in step wit
 
 ## Scoring
 
-When a hub defines scorers under `scorers/<slug>/scorer.md` with `stages` including `build`, the worker runs each matching scorer once per pull request head SHA while the task is in `review` (subject to deterministic `samplingRate`). Scoring is observe-only: the `score` skill records the verdict under `## Scores` in the task file and posts one comment on the pull request using the factory identity, without changing code or task status. Because the comment uses the factory identity, it does not trigger triage.
+When a hub defines scorers under `scorers/<slug>/config.json` and `scorers/<slug>/rubrics/*.json`, the worker runs each matching scorer (filtered by optional `repos` and deterministic `samplingRate`) once per pull request head SHA while the task is in `review`. Scoring is observe-only: the `score` skill runs `prepare` (script checks → `validation.json`), starts an isolated judge (`reviewer.md` → `results.json`), runs `score` (validates and computes the weighted `0–100` Markdown table), appends one line under `## Scores` in the task file, and posts the report on the pull request using the factory identity, without changing code or task status. Because the comment uses the factory identity, it does not trigger triage.
 
 ## Triage
 

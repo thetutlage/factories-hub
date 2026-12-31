@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ScoreRunResults",
+  "description": "Output schema for the PR scorer reviewer. Judges are keyed by rubric file stem; score.mjs computes the weighted 0-100 score from these results.",
+  "type": "object",
+  "required": ["judges"],
+  "additionalProperties": false,
+  "properties": {
+    "judges": {
+      "type": "object",
+      "description": "Map of rubric stem -> judge result. One entry per rubric file discovered in ./rubrics/.",
+      "additionalProperties": {
+        "$ref": "#/$defs/JudgeResult"
+      }
+    }
+  },
+  "$defs": {
+    "DimensionScore": {
+      "type": "object",
+      "required": ["score", "reasoning"],
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "type": "number",
+          "description": "Numeric score within the rubric's scale range."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "1-2 sentence justification citing concrete file:line or task evidence."
+        }
+      }
+    },
+    "JudgeEvaluation": {
+      "type": "object",
+      "required": ["scores", "overall_assessment", "suggestions"],
+      "additionalProperties": false,
+      "properties": {
+        "scores": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/DimensionScore"
+          }
+        },
+        "overall_assessment": { "type": "string" },
+        "suggestions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "JudgeResult": {
+      "type": "object",
+      "required": ["success"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "success": { "const": true } }, "required": ["success"] },
+          "then": { "required": ["evaluation"] }
+        },
+        {
+          "if": { "properties": { "success": { "const": false } }, "required": ["success"] },
+          "then": { "required": ["errorMessage"] }
+        }
+      ],
+      "properties": {
+        "success": { "type": "boolean" },
+        "errorMessage": { "type": "string" },
+        "evaluation": { "$ref": "#/$defs/JudgeEvaluation" }
+      }
+    }
+  }
+}
