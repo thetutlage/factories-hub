@@ -24,6 +24,9 @@ export function scorer(context) {
 }
 
 function scoreTask({ name, hub, hubState, branch, running }, task, scorers) {
+  const matching = scorers.filter((item) => !item.repos.length || item.repos.includes(task.repo))
+  if (!matching.length) return
+
   const entries = (hubState.scores[task.id] ??= {})
   if (hubState.watch?.[task.id]?.agent && running(hubState.watch[task.id].agent)) return
   const active = Object.values(entries).find((entry) => entry.agent && running(entry.agent))
@@ -39,7 +42,7 @@ function scoreTask({ name, hub, hubState, branch, running }, task, scorers) {
   if (!prs.length) return
   const key = prs.map((pr) => `${pr.number}@${pr.headRefOid ?? ''}`).sort().join(',')
 
-  for (const item of scorers) {
+  for (const item of matching) {
     if (entries[item.slug]?.key === key) continue
     if (!shouldSample(task.id, key, item.slug, item.samplingRate)) {
       entries[item.slug] = { key, skipped: true }
@@ -100,6 +103,7 @@ export function parseScorerFrontmatter(src, slug) {
     return line.replace(new RegExp(`^${key}:\\s*`), '').trim().replace(/^['"]|['"]$/g, '') || null
   }
   const stages = parseYamlStringList(lines, 'stages')
+  const repos = parseYamlStringList(lines, 'repos')
   const rawRate = scalar('samplingRate')
   const samplingRate = rawRate === null ? 100 : Number(rawRate)
   const rawPassing = scalar('passingScore')
@@ -108,6 +112,7 @@ export function parseScorerFrontmatter(src, slug) {
     slug,
     name: scalar('name') ?? slug,
     stages,
+    repos,
     passingScore: Number.isFinite(passingScore) ? passingScore : 0.8,
     samplingRate: Number.isFinite(samplingRate) ? samplingRate : 100,
     // allow either `provider` (factories-hub style, e.g. codex/gpt-5.4) or `model` (open-factory-spec)
