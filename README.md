@@ -1,9 +1,9 @@
 # Factories hub
 
-The factory: seven skills, a state machine, a worker, and a template for a product hub.
+The factory: eleven skills, a state machine, a worker, and a template for a product hub.
 
 - `state-machine.md` — the statuses of the work, who changes them, and the rules of each change. It is the only place for these rules.
-- `skills/` — `intake`, `research`, `probe`, `build`, `triage`, `accept` and `release`. They work the same for each product and each stack.
+- `skills/` — `intake`, `research`, `probe`, `build`, `diagnosing-bugs`, `score`, `triage`, `accept`, `release`, `retro` and `writing-for-agents`. They work the same for each product and each stack.
 - `worker/` — the scripts that build and watch the work on a factory machine.
 - `hub-template/` — the files of a product hub. Copy it one time for each product.
 
@@ -97,7 +97,11 @@ The factory runs on each agent that Paseo has as a provider: `claude`, `codex`, 
 
 - **Instructions and skills.** Claude Code reads `CLAUDE.md` and `.claude/skills`. The others read `AGENTS.md` and `.agents/skills`. The hub commits these two names as links to the first two, so each agent finds the same instructions and skills in the person's sessions. A code repository keeps its instructions and its skills under each name that its agents read.
 - **Where a session starts.** An agent loads the instructions and the skills of the folders from the root of the repository to the folder that it starts in. Claude Code also loads those of a package after it reads a file in it, but Codex and Antigravity do not. So each build session starts in the folder of its package, and gets the instructions and the skills of the root and of that package. The skills of the hub are copied into the repository, not linked: Antigravity skips a skill whose folder is a link.
-- **The agent of a task.** `build.provider` of `factory.json` is the default. Probe asks the person for the agent of each task, and writes it in `provider:`, as `<provider>` or `<provider>/<model>`.
+- **The agent of a task.** `build.provider` of `factory.json` is the default, and `build.providers` can set a separate provider for each stage (`build`, `triage`, `accept`, `score`). Probe asks the person for the build agent of each task, and writes it in `provider:`, as `<provider>` or `<provider>/<model>`.
+  - `build`: `task.provider` → `build.providers.build` → `build.provider`
+  - `triage` / `accept`: `build.providers.<stage>` → `task.provider` → `build.provider`
+  - `score`: `scorer.provider` → `build.providers.score` → `build.provider` (never inherits `task.provider`, keeping the judge independent)
+- **Scorers (`scorers/<slug>/scorer.md`).** Optional LLM-as-a-judge rubrics in a hub using Open Factory Spec frontmatter (`name`, `stages: [build]`, `labels`, `passingScore`, `samplingRate`, optional `provider`). When a task enters `review`, the worker runs each matching scorer once per pull request head SHA in observe-only mode: the `score` skill appends the verdict under `## Scores` in the task file and posts one comment on the pull request using the factory identity.
 - **Mode.** `build.modes` gives the mode of each provider, one that asks nothing: `auto` for Claude Code, `full-access` for Codex and Antigravity. Codex in `auto-review` cannot commit: its sandbox keeps each `.git` folder read only, and a worktree keeps its git data in the `.git` folder of the repository. `paseo provider ls` gives the modes. `.claude/settings.json` gives the permissions of Claude Code only. Each other agent has only the limits of its mode.
 - **Thinking.** `build.thinking` gives the thinking level of each provider, for example `{ "claude": "high", "codex": "high" }`, or one level for all of them. A provider with no level gets none, and takes its effort from the person's settings. Antigravity refuses a level: its effort is in the model, for example `antigravity/gemini-4-hydrogen-high`.
 - **Tools.** Add the CLI of each agent to `tools` of `factory.json`, so that `scripts/setup.mjs` checks it. It checks the login of `claude` and `codex`, and that the other agents are installed.

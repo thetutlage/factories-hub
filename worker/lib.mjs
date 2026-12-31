@@ -389,14 +389,26 @@ export function sessions() {
   return (id) => agents.some((agent) => id && agent.id.startsWith(id) && agent.status === 'running')
 }
 
-// a Paseo session that starts in `folder`, for a task: in a folder of the repository (build, triage), or in
-// the hub worktree (accept). Its provider is the task's `provider`, else the one of factory.json of the
-// hub worktree `hubTree`, and its mode is the one `build.modes` gives that provider, so nobody answers its
-// prompts. `build.thinking` is one level for each provider, or one for all; a provider with none gets no
-// thinking option, so the effort comes from the settings of the person, or from the model (Antigravity).
-export function startSession(folder, hubTree, title, prompt, task) {
+// Resolves the provider of a session by stage:
+// - build: task.provider -> build.providers.build -> build.provider -> 'claude'
+// - triage / accept: build.providers.<stage> -> task.provider -> build.provider -> 'claude'
+// - score: override (scorer.provider) -> build.providers.score -> build.provider -> 'claude' (independent of task.provider)
+export function resolveProvider(factory, task, stage = 'build', override = null) {
+  if (override) return override
+  const stageProvider = factory.build?.providers?.[stage]
+  if (stage === 'score') return stageProvider ?? factory.build?.provider ?? 'claude'
+  if (stage === 'build') return task?.provider ?? stageProvider ?? factory.build?.provider ?? 'claude'
+  return stageProvider ?? task?.provider ?? factory.build?.provider ?? 'claude'
+}
+
+// a Paseo session that starts in `folder`, for a task: in a folder of the repository (build, triage, score),
+// or in the hub worktree (accept). Its provider comes from resolveProvider(), and its mode is the one
+// `build.modes` gives that provider, so nobody answers its prompts. `build.thinking` is one level for each
+// provider, or one for all; a provider with none gets no thinking option, so the effort comes from the
+// settings of the person, or from the model (Antigravity).
+export function startSession(folder, hubTree, title, prompt, task, { stage = 'build', provider: providerOverride = null } = {}) {
   const factory = factoryOf(hubTree)
-  const provider = task?.provider ?? factory.build?.provider ?? 'claude'
+  const provider = resolveProvider(factory, task, stage, providerOverride)
   const name = provider.split('/')[0]
   const mode = factory.build?.modes?.[name] ?? factory.build?.mode ?? 'auto'
   const levels = factory.build?.thinking

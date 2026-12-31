@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { builder } from './builder.mjs'
 import { drafts } from './drafts.mjs'
 import { DRY, HOME, HOST, LONG_MS, act, config, factoryOf, git, hubWorktree, log, readTasks, removeTask, report, reportOnce, saveState, sessions, sh, state, taskFolder } from './lib.mjs'
+import { scorer } from './scorer.mjs'
 import { watcher } from './watcher.mjs'
 
 // ---- one poll at a time ---------------------------------------------------------------------------------
@@ -139,6 +140,7 @@ function pollHub(url, name) {
   // a read, so a dry run lists the sessions too
   const context = { name, hub, hubState, tasks: readTasks(hub), branch, running: sessions() }
   watcher(context)
+  scorer(context)
   builder(context)
   cleanUpTasks(context)
   importFromGitHub(context)
@@ -151,11 +153,12 @@ function pollHub(url, name) {
 function cleanUpTasks({ name, hub, hubState, tasks, running }) {
   hubState.accepts ??= {}
   hubState.watch ??= {}
-  const ids = new Set([...Object.keys(hubState.builds), ...Object.keys(hubState.accepts)])
+  hubState.scores ??= {}
+  const ids = new Set([...Object.keys(hubState.builds), ...Object.keys(hubState.accepts), ...Object.keys(hubState.scores)])
   for (const id of ids) {
     const task = tasks.find((t) => t.id === id)
     if (!['done', 'discarded'].includes(task?.status)) continue
-    const records = [hubState.builds[id], hubState.accepts[id], hubState.watch[id]].filter(Boolean)
+    const records = [hubState.builds[id], hubState.accepts[id], hubState.watch[id], ...Object.values(hubState.scores[id] ?? {})].filter(Boolean)
     if (records.some((record) => running(record.agent))) continue
     log(`${name}: ${id} is ${task.status}, removing its folder`)
     if (!DRY) {
@@ -164,6 +167,7 @@ function cleanUpTasks({ name, hub, hubState, tasks, running }) {
     }
     delete hubState.builds[id]
     delete hubState.accepts[id]
+    delete hubState.scores[id]
   }
 }
 

@@ -83,7 +83,7 @@ function startAccept({ name, hub, hubState, branch }, task, prs) {
   if (DRY) return log(`would accept ${task.id}: ${prs.map((pr) => pr.url).join(', ')}`)
   mkdirSync(folder, { recursive: true })
   hubWorktree(hub, hubTree, branch)
-  const agent = startSession(hubTree, hubTree, `${name} accept ${task.id}`, `Use the accept skill for ${task.id}. The hub is at ${hubTree}, the folder you start in. The person merged each of its pull requests: ${prs.map((pr) => pr.url).join(', ')}. Its status is accepting.`, task)
+  const agent = startSession(hubTree, hubTree, `${name} accept ${task.id}`, `Use the accept skill for ${task.id}. The hub is at ${hubTree}, the folder you start in. The person merged each of its pull requests: ${prs.map((pr) => pr.url).join(', ')}. Its status is accepting.`, task, { stage: 'accept' })
   hubState.accepts[task.id] = { agent, folder, started: new Date().toISOString() }
   log(`${name}: ${task.id} is merged, started its accept in session ${agent}`)
 }
@@ -93,6 +93,7 @@ function startAccept({ name, hub, hubState, branch }, task, prs) {
 function triage({ name, hub, hubState, branch, running }, task, prs) {
   const watch = (hubState.watch[task.id] ??= {})
   if (watch.agent && running(watch.agent)) return
+  if (Object.values(hubState.scores?.[task.id] ?? {}).some((entry) => entry.agent && running(entry.agent))) return
   // the last triage ended before it pushed: push it, and look again at the next poll
   if (watch.agent && pushTriage(name, hub, task, branch)) return
 
@@ -139,7 +140,7 @@ function triage({ name, hub, hubState, branch, running }, task, prs) {
       : '',
   ].filter(Boolean).join('\n')
   watch.triagedAt = new Date().toISOString()
-  watch.agent = startSession(cwd, hubFolder(folder), `${name} triage ${task.id}`, prompt, task)
+  watch.agent = startSession(cwd, hubFolder(folder), `${name} triage ${task.id}`, prompt, task, { stage: 'triage' })
   watch.triaged = key
   delete watch.pending
   log(`${name}: started the triage of ${task.id} in session ${watch.agent}`)
@@ -215,7 +216,7 @@ export function fingerprint(hub, task, prs, triagedAt) {
 export function pullRequests(hub, task) {
   if (task.prs.length) {
     return task.prs.map((url) => {
-      const pr = JSON.parse(sh('gh', ['pr', 'view', url, '--json', 'number,state,url'], hub).out)
+      const pr = JSON.parse(sh('gh', ['pr', 'view', url, '--json', 'number,state,url,headRefOid'], hub).out)
       return { ...pr, repo: url.match(/github\.com\/([^/]+\/[^/]+)\//)[1] }
     })
   }
@@ -223,7 +224,7 @@ export function pullRequests(hub, task) {
   const prs = []
   for (const repo of task.repo ? [task.repo] : task.invalidRepos ?? []) {
     if (!slugs[repo]) return null
-    const list = sh('gh', ['pr', 'list', '--repo', slugs[repo], '--head', `task/${task.id}`, '--state', 'all', '--limit', '1', '--json', 'number,state,url'], hub)
+    const list = sh('gh', ['pr', 'list', '--repo', slugs[repo], '--head', `task/${task.id}`, '--state', 'all', '--limit', '1', '--json', 'number,state,url,headRefOid'], hub)
     const pr = JSON.parse(list.out)[0]
     if (!pr) return null
     prs.push({ ...pr, repo: slugs[repo] })

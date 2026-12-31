@@ -7,6 +7,12 @@
   "repos": {},
   "build": {
     "provider": "claude",
+    "providers": {
+      "build": "claude",
+      "triage": "claude",
+      "accept": "claude",
+      "score": "claude"
+    },
     "modes": { "claude": "auto", "codex": "full-access", "antigravity": "full-access" },
     "thinking": { "claude": "high", "codex": "high" }
   }

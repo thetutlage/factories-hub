@@ -143,7 +143,7 @@ function startStep(name, hubState, task, folder, index) {
       ? `Report a fault outside the task as a new issue: gh issue create --repo ${target.repo} --title '${target.titlePrefix}${task.id}: <the fault in a few words>' --body '<what failed, and the cause>'.`
       : '',
   ].filter(Boolean).join('\n')
-  const agent = startSession(sessionFolder(folder, task, pkg), hubFolder(folder), `${name} ${task.id}${pkg ? ` ${pkg}` : ''}`, prompt, task)
+  const agent = startSession(sessionFolder(folder, task, pkg), hubFolder(folder), `${name} ${task.id}${pkg ? ` ${pkg}` : ''}`, prompt, task, { stage: 'build' })
   hubState.builds[task.id] = { agent, folder, step: index, started: new Date().toISOString() }
   log(`${name}: started ${task.id}${pkg ? ` (${pkg}, ${index + 1} of ${steps.length})` : ''} in session ${agent}`)
 }

@@ -81,6 +81,10 @@ The watcher script looks at the pull requests of each task in `review`, and of e
 
 The worker keeps the draft state of each open pull request of a task in step with the status of the task, at each poll. While the task is `ready`, `building` or `blocked`, its pull requests are drafts, so GitHub turns off the merge button while the factory reworks the task or waits on the person. While the task is in `review`, they are ready for review. A pull request that becomes a draft or ready is not a change for the watcher script. The worker never changes the draft state of the pull request in `source`: it belongs to its author.
 
+## Scoring
+
+When a hub defines scorers under `scorers/<slug>/scorer.md` with `stages` including `build`, the worker runs each matching scorer once per pull request head SHA while the task is in `review` (subject to deterministic `samplingRate`). Scoring is observe-only: the `score` skill records the verdict under `## Scores` in the task file and posts one comment on the pull request using the factory identity, without changing code or task status. Because the comment uses the factory identity, it does not trigger triage.
+
 ## Triage
 
 Triage reads the pull request and its task, and chooses one way out. Then it acts.

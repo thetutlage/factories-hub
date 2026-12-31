@@ -53,12 +53,16 @@ Write one item for each change:
 
 ## Skills
 
-| Skill    | It does                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `intake`   | Turns any input into change tasks or an exploration, or into one line in the inbox. Turns a done exploration into change tasks. |
-| `research` | Verifies APIs, options, types, and runtime behaviour against primary sources in a fresh subagent.                               |
-| `probe`    | Settles with the person each thing that a change task leaves open                                                               |
-| `build`  | Builds one ready change task. No person watches it.                                                                             |
-| `triage` | Reads the pull requests of a task in review after they change, and chooses the way out. The watcher script starts it.           |
-| `release` | Recommends the releases, writes the notes of a published release, and moves on the tasks that waited for it.                   |
-| `accept` | Reviews the work with a person. Promotes the facts of a change task to `context/`.                                              |
+| Skill                | It does                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `intake`             | Turns any input into change tasks or an exploration, or into one line in the inbox. Turns a done exploration into change tasks. |
+| `research`           | Verifies APIs, options, types, and runtime behaviour against primary sources in a fresh subagent.                               |
+| `probe`              | Settles with the person each thing that a change task leaves open                                                               |
+| `build`              | Builds one ready change task. No person watches it.                                                                             |
+| `diagnosing-bugs`    | Runs a tight reproduction, minimisation, and hypothesis loop before editing code on a bug-fix task.                             |
+| `score`              | Grades a pull request in review against a scorer rubric in `scorers/<slug>/scorer.md` (observe-only).                           |
+| `triage`             | Reads the pull requests of a task in review after they change, and chooses the way out. The watcher script starts it.           |
+| `release`            | Recommends the releases, writes the notes of a published release, and moves on the tasks that waited for it.                    |
+| `accept`             | Reviews the work with a person. Promotes the facts of a change task to `context/`.                                              |
+| `retro`              | Reviews a completed task, PR, or session to propose targeted environment improvements (checks, rubrics, pointers, pruning).     |
+| `writing-for-agents` | Style guide for writing and pruning skills, `CLAUDE.md`, `AGENTS.md`, and scorer rubrics.                                       |

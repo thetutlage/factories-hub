@@ -51,11 +51,12 @@ Read these files:
 ### A change task
 
 1. Work on the branch `task/<id>` of the repository in `repo`. When it is checked out, use it. Otherwise run `git fetch origin`, then check out `task/<id>` when it exists from an earlier run, or make it from `origin/<default branch>`. When `source` is a pull request of the repository, make it from the head of that pull request: `git fetch origin pull/<number>/head`, then branch from `FETCH_HEAD`. Keep the commits of the contributor.
-2. Make the change that the task gives. Do only that change.
+2. For a bug-fix task, run the `diagnosing-bugs` skill first: construct and run a tight, deterministic red-capable reproduction command and minimise it before editing code.
+3. Make the change that the task gives. Do only that change.
    - In a session of a package, change the code of your package. A package later in the order gets its own session. When your part needs a change in a package earlier in the order, make it, and write it under `## Evidence`.
-3. Write an automated test for each acceptance criterion that describes a behaviour. Use the test tools of the repository. Do not write a test for how a page looks, for a static page or for a config file. Prove those criteria with a screenshot, the output of a command or the changed file.
-4. When you see other work that is necessary, write it under `## Discovered work`. Do not do it.
-5. In a task with `## Rework`, make each change that the section gives, on the same branch. In a session of a package, make the items of your package, and mark each one done: `- [x]`. After the push in step 8, reply on each comment that an item links, with what changed. Send each reply as its own command, with no shell function or loop, so that the permission rules match it: `gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment id>/replies -f body='<reply>'` for a review comment, and `gh pr comment <url> --body '<reply>'` for a comment on the conversation. Then write each item under `## Evidence` with what changed. The last session removes `## Rework` when each item is done.
+4. Write an automated test for each acceptance criterion that describes a behaviour. Use the test tools of the repository. Do not write a test for how a page looks, for a static page or for a config file. Prove those criteria with a screenshot, the output of a command or the changed file.
+5. When you see other work that is necessary, write it under `## Discovered work`. Do not do it.
+6. In a task with `## Rework`, make each change that the section gives, on the same branch. In a session of a package, make the items of your package, and mark each one done: `- [x]`. After the push in step 8, reply on each comment that an item links, with what changed. Send each reply as its own command, with no shell function or loop, so that the permission rules match it: `gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment id>/replies -f body='<reply>'` for a review comment, and `gh pr comment <url> --body '<reply>'` for a comment on the conversation. Then write each item under `## Evidence` with what changed. The last session removes `## Rework` when each item is done.
 
 ## 4. Stop rule
 
