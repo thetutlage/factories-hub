@@ -15,6 +15,8 @@ Read the task in `tasks/` that the request names. When the request names no task
 
 Read the task, and the code and the systems that it uses. Find each thing that the task leaves unsettled, and settle it. Do not assume.
 
+When the task wraps a dependency, uses a runtime API, or integrates with an external system, run the `research` skill as a subagent first. Write the verified facts and their file paths or URLs under `## Implementation decisions` of the task.
+
 When the repository of the task has a harness, read it first: `CLAUDE.md` or `AGENTS.md` of the repository, and of each package that the task changes. They give the index of the harness docs and the table of the harness skills. Read each harness doc and each skill that is about the work.
 
 Settle `repo` and `packages`. A task changes one repository. When the work changes two repositories, split the task into one task for each, with `depends_on`, and settle it with the person. In a repository with packages, `packages` gives the folder of each package that the task changes, in the order of the build: a package before the packages that use it. Read the code to find them. The build has one session for each package, started in its folder, so a package that is missing from the list gets no session.

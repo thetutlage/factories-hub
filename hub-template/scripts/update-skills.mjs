@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 const HUB = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
-const SKILLS = ['intake', 'probe', 'build', 'accept', 'triage', 'release']
+const SKILLS = ['intake', 'probe', 'build', 'accept', 'triage', 'release', 'research']
 const STATE_MACHINE = '.claude/state-machine.md'
 // Codex, OpenCode, Pi and Antigravity read AGENTS.md and .agents/skills; Claude Code reads CLAUDE.md and
 // .claude/skills. The links are relative, so they work in each clone and worktree of the hub.

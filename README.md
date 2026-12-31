@@ -1,9 +1,9 @@
 # Factories hub
 
-The factory: six skills, a state machine, a worker, and a template for a product hub.
+The factory: seven skills, a state machine, a worker, and a template for a product hub.
 
 - `state-machine.md` — the statuses of the work, who changes them, and the rules of each change. It is the only place for these rules.
-- `skills/` — `intake`, `probe`, `build`, `triage`, `accept` and `release`. They work the same for each product and each stack.
+- `skills/` — `intake`, `research`, `probe`, `build`, `triage`, `accept` and `release`. They work the same for each product and each stack.
 - `worker/` — the scripts that build and watch the work on a factory machine.
 - `hub-template/` — the files of a product hub. Copy it one time for each product.
 
